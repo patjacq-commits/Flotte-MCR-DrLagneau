@@ -1741,7 +1741,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1830</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1900</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -8146,7 +8146,7 @@ const AIDE_CONTENU = {
       <p>🔔 <b>Rappels à l'ouverture de l'app</b> : à chaque connexion (ou retour dans l'app), une fenêtre récapitule les CT/entretiens à traiter, les RV du jour ou dans les 48 h, vos rappels personnels et les bons de commande CT à imprimer (voir « Rendez-Vous »).</p>`,
   },
   vehicules: {
-    chauffeur: `<p>Consultation uniquement — fiche de chaque véhicule (📋 Détail, 🗂 Récapitulatif). Quand le véhicule a une photo, une petite vignette s'affiche à gauche de son nom : touchez-la pour l'agrandir (touchez à nouveau pour fermer). Un véhicule immobilisé affiche son motif et « jusqu'au … » si une date de fin est connue ; il redevient disponible automatiquement le lendemain de cette date. Le badge d'entretien de la carte affiche « ENT OK » (vert), « Entretien ⚠️ » en <b>orange</b> quand l'entretien approche (kilométrage restant sous le seuil, ou échéance à moins de 30 jours) sans qu'aucun critère soit dépassé, et « Entretien ⚠️ » en <b>rouge</b> dès que le kilométrage OU l'échéance à 1 an (VSL) / 2 ans (camionnette) est dépassé. Les RV garage et CT se clôturent aussi tout seuls : quand la fiche indique un dernier entretien à la date du RV ou après, ou une nouvelle date de CT, le RV « planifié » correspondant passe à « effectué ». Dans la fenêtre de rappels, ✅ Effectué d'un RV garage ouvre le formulaire (km + date) qui met la fiche à jour, et le bouton « Tout marquer effectué » solde d'un coup les RV en retard hors garage/CT (avec confirmation). La date d'échéance dépassée s'affiche en rouge sur la carte. 🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur) ; les véhicules indisponibles et archivés sont ignorés, et « 🚫 Absent » écarte un véhicule (prêt, mission…) pour la tournée sur l'appareil utilisé. Il disparaît dès que tout est complet. Le badge CT suit le même principe : « CT OK » (vert), « CT ⚠️ » en <b>orange</b> quand le contrôle technique expire dans 30 jours ou moins (ou si la date est inconnue), en <b>rouge</b> dès que la date de validité est dépassée. Le n° de châssis s'affiche sous la plaque, sur une ligne dédiée pleine largeur (« VF1… (châssis) », en gras sur fond crème), directement sur la carte du véhicule, sans chevaucher les autres infos. Le bouton « 📋 Copier » copie le numéro et l'affiche en très grand dans une fenêtre, avec une version par groupes de 4 pour le dicter sans se tromper (à communiquer à l'assurance, au dépanneur, au contrôle technique…). Un appui sur le numéro le sélectionne aussi en entier. Les en-têtes des cartes d'une même rangée sont alignés. Le n° se saisit à la création du véhicule, ou une seule fois dans « ✏️ Modifier » (champ « 🔢 N° de châssis ») ; une fois rempli il est verrouillé (🔓 pour corriger une faute de frappe).</p>`,
+    chauffeur: `<p>Consultation uniquement — fiche de chaque véhicule (📋 Détail, 🗂 Récapitulatif). Quand le véhicule a une photo, une petite vignette s'affiche à gauche de son nom : touchez-la pour l'agrandir (touchez à nouveau pour fermer). Un véhicule immobilisé affiche son motif et « jusqu'au … » si une date de fin est connue ; il redevient disponible automatiquement le lendemain de cette date. Le badge d'entretien de la carte affiche « ENT OK » (vert), « Entretien ⚠️ » en <b>orange</b> quand l'entretien approche (kilométrage restant sous le seuil, ou échéance à moins de 30 jours) sans qu'aucun critère soit dépassé, et « Entretien ⚠️ » en <b>rouge</b> dès que le kilométrage OU l'échéance à 1 an (VSL) / 2 ans (camionnette) est dépassé. Les RV garage et CT se clôturent aussi tout seuls : quand la fiche indique un dernier entretien à la date du RV ou après, ou une nouvelle date de CT, le RV « planifié » correspondant passe à « effectué ». Dans la fenêtre de rappels, ✅ Effectué d'un RV garage ouvre le formulaire (km + date) qui met la fiche à jour, et le bouton « Tout marquer effectué » solde d'un coup les RV en retard hors garage/CT (avec confirmation). La date d'échéance dépassée s'affiche en rouge sur la carte. 🖨 <b>Fiche A4</b> : quand un relevé est enregistré avec tous ses champs remplis, le récapitulatif propose d'imprimer une fiche A4 (véhicule, n° de châssis, date, kilométrage, tous les contrôles, cases cochées, remarques) avec les commentaires garage de la même tournée, lus au moment de l'impression. 🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur) ; les véhicules indisponibles et archivés sont ignorés, et « 🚫 Absent » écarte un véhicule (prêt, mission…) pour la tournée sur l'appareil utilisé. Il disparaît dès que tout est complet. Le badge CT suit le même principe : « CT OK » (vert), « CT ⚠️ » en <b>orange</b> quand le contrôle technique expire dans 30 jours ou moins (ou si la date est inconnue), en <b>rouge</b> dès que la date de validité est dépassée. Le n° de châssis s'affiche sous la plaque, sur une ligne dédiée pleine largeur (« VF1… (châssis) », en gras sur fond crème), directement sur la carte du véhicule, sans chevaucher les autres infos. Le bouton « 📋 Copier » copie le numéro et l'affiche en très grand dans une fenêtre, avec une version par groupes de 4 pour le dicter sans se tromper (à communiquer à l'assurance, au dépanneur, au contrôle technique…). Un appui sur le numéro le sélectionne aussi en entier. Les en-têtes des cartes d'une même rangée sont alignés. Le n° se saisit à la création du véhicule, ou une seule fois dans « ✏️ Modifier » (champ « 🔢 N° de châssis ») ; une fois rempli il est verrouillé (🔓 pour corriger une faute de frappe).</p>`,
     admin: `<ul style="margin:0;padding-left:20px">
         <li>ℹ️ <b>Info / Immobilisation véhicule</b> (texte libre affiché dans « Infos spéciales ») : quand vous <b>remplacez ou effacez</b> une info déjà écrite (bouton ℹ️ de la fiche ou ✕ des Infos spéciales), l'app demande « Conserver l'ancienne info ? ». <b>Oui</b> : elle est rangée dans le 📓 Journal du véhicule (« Ancienne info », date d'origine, déjà « réglée », visible aussi dans le récapitulatif) ; <b>Non</b> : remplacée sans trace ; <b>Annuler</b> : rien ne change. Chaque changement est aussi écrit dans l'historique avec le texte complet.</li>
         <li>📓 <b>Journal</b> : le bouton « 📓 Journal » de la fiche permet de noter un événement sur le véhicule (voyant ou message au tableau de bord, incident, constat du garage…) avec la date, le km (facultatif) et une photo réduite (facultatif). Choisir « 🔶 À suivre » garde la note dans les alertes (⚠️ À surveiller, rubrique « 📓 Journal véhicule », avec le nombre de jours écoulés) jusqu'à ce que vous cliquiez sur « ✅ Marquer réglé » (la date et la solution du garage sont conservées). « ↩ Rouvrir » remet la note à suivre ; ✏️ la modifie ; 🗑 la supprime. Les notes apparaissent aussi dans le Récapitulatif du véhicule (filtre « 📓 Journal »). Réservé à Angélique et Patrick : les chauffeurs ne voient jamais ces notes.</li>
@@ -10065,7 +10065,7 @@ function _genererPDFAdmin() {
 
 
 function _construirePDF(maints, vLabel, labelPeriode) {
-  const LABELS = { lg:'Lave-glace', hm:'Huile moteur', hf:'Huile frein', lr:'Liquide refroid.', ecl:'Eclairage', pneus:'Pneus', ext:'Extincteur' };
+  const LABELS = { lg:'Lave-glace', hm:'Huile moteur', hf:'Huile frein', lr:'Liquide refroid.', ecl:'Eclairage', pneus:'Pneus', ext:'Extérieur' };
 
   const lignes = maints.map(m => {
     const v    = vehicules.find(x => x.id === m.vehId);
@@ -14413,6 +14413,75 @@ async function rappelAdBlueCarWash(vehId, rec) {
   }
 }
 
+/* Un relevé est « complet » quand TOUS les champs sont renseignés :
+   kilométrage, lave-glace, huile moteur, huile de frein, liquide de
+   refroidissement, éclairage, pneus, extérieur. Retourne la liste des champs
+   manquants (vide = complet). */
+function champsManquantsMaintenance(rec) {
+  return CHAMPS_MAINT_COMPLETS.filter(([c]) => {
+    const val = rec ? rec[c] : null;
+    if (val === undefined || val === null || String(val).trim() === '') return true;
+    return c === 'km' && !(parseInt(val) > 0);
+  }).map(([, lib]) => lib);
+}
+
+/* Fiche A4 d'un relevé de maintenance complet : tous les champs + les
+   commentaires garage de la même tournée (lus au moment d'imprimer, donc
+   ceux ajoutés après l'enregistrement y figurent aussi). */
+async function imprimerFicheMaintenanceA4(recId) {
+  const rec = maintenances.find(m => String(m.id) === String(recId));
+  if (!rec) { toast('Relevé introuvable.'); return; }
+  const v = vehicules.find(x => x.id === rec.vehId);
+  const tour = tourDeDate(rec.date);
+
+  let coms = [];
+  try {
+    const snap = await db.collection('commentairesGarage').get();
+    coms = snap.docs.map(d => d.data()).filter(c => c && c.date && tourDeDate(c.date) === tour)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  } catch (e) { console.warn('commentaires garage', e); }
+
+  const prec = maintenances.filter(m => m.vehId === rec.vehId && m.date < rec.date && parseInt(m.km) > 0)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  const km = parseInt(rec.km);
+  const diff = prec ? km - parseInt(prec.km) : null;
+  const e = echapperHtml;
+  const LIB = [['lg','Liquide lave-glace'],['hm','Huile moteur'],['hf','Huile de frein'],['lr','Liquide de refroidissement'],['ecl','Éclairage'],['pneus','Pneus'],['ext','Extérieur']];
+  const lignes = LIB.map(([k, lib]) => {
+    const val = String(rec[k] || '');
+    const ok = /^ok$/i.test(val);
+    return '<tr><td>' + lib + '</td><td style="font-weight:700;color:' + (ok ? '#1e8449' : '#c0392b') + '">' + (ok ? '✔ ' : '⚠ ') + e(val) + '</td></tr>';
+  }).join('');
+  const cases = [['mouches','Nettoyé mouches'],['moteur','Nettoyé moteur'],['adblueFait','AdBlue fait'],['carwashFait','Car Wash fait']]
+    .map(([k, lib]) => '<span style="display:inline-block;width:48%;margin:3px 0;font-size:14px">' + (rec[k] ? '☑' : '☐') + ' ' + lib + '</span>').join('');
+  const comsHtml = coms.length
+    ? coms.map(c => '<div style="border:1px solid #ccc;border-radius:6px;padding:8px 10px;margin-bottom:8px">'
+        + '<div style="font-size:12px;color:#555"><b>🏭 ' + e(c.garage) + '</b> — ' + formatDate(c.date) + (c.auteur ? ' — ' + e(c.auteur) : '') + (c.prive ? ' — 🔒 privé' : '') + '</div>'
+        + '<div style="font-size:14px;margin-top:3px;white-space:pre-wrap">' + e(c.texte) + '</div></div>').join('')
+    : '<div style="font-size:13px;color:#777">Aucun commentaire garage pour cette tournée.</div>';
+
+  const html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Maintenance ' + e(rec.vehId) + ' — ' + formatDate(rec.date) + '</title>'
+    + '<style>@page{size:A4;margin:14mm} *{box-sizing:border-box} body{font-family:Arial,sans-serif;color:#222;margin:0}'
+    + '.entete{background:#c0392b;color:#fff;padding:12px 16px;border-radius:6px} h1{margin:0;font-size:22px} h2{font-size:15px;color:#c0392b;border-bottom:2px solid #c0392b;padding-bottom:3px;margin:20px 0 8px}'
+    + 'table{border-collapse:collapse;width:100%} td{border:1px solid #ccc;padding:8px 10px;font-size:14px} td:first-child{background:#f4f6f7;width:48%;font-weight:600}'
+    + '</style></head><body>'
+    + '<div class="entete"><h1>Maison Croix-Rouge d\'Opont</h1><div style="font-size:13px;margin-top:2px">Relevé de maintenance mensuelle</div></div>'
+    + '<h2>Véhicule</h2><table>'
+    + '<tr><td>Véhicule</td><td><b>' + e(v ? v.marque : '') + '</b> — ' + e(rec.vehId) + '</td></tr>'
+    + (v && v.chassis ? '<tr><td>N° de châssis</td><td style="font-family:monospace;font-size:16px;letter-spacing:1px">' + e(v.chassis) + '</td></tr>' : '')
+    + '<tr><td>Date du relevé</td><td>' + formatDate(rec.date) + '</td></tr>'
+    + '<tr><td>Kilométrage relevé</td><td><b>' + km.toLocaleString('fr-BE') + ' km</b>'
+    + (diff !== null ? ' <span style="color:#555;font-size:12px">(' + (diff >= 0 ? '+' : '') + diff.toLocaleString('fr-BE') + ' km depuis le relevé du ' + formatDate(prec.date) + ')</span>' : '') + '</td></tr></table>'
+    + '<h2>Contrôles</h2><table>' + lignes + '</table>'
+    + '<h2>Entretien du véhicule</h2><div>' + cases + '</div>'
+    + '<h2>Remarques</h2><div style="border:1px solid #ccc;border-radius:6px;padding:8px 10px;min-height:38px;font-size:14px;white-space:pre-wrap">' + (rec.rem ? e(rec.rem) : '<span style="color:#777">—</span>') + '</div>'
+    + '<h2>Commentaires garage</h2>' + comsHtml
+    + '<p style="text-align:center;font-size:11px;color:#888;margin-top:22px">MCR Opont Flotte — imprimé le ' + new Date().toLocaleDateString('fr-BE') + '</p>'
+    + '</body></html>';
+  document.getElementById('modal-recap-maint')?.remove();
+  ouvrirImpression(html);
+}
+
 function afficherRecapMaintenance(vehId, date, km, rec) {
   const v       = vehicules.find(x => x.id === vehId);
   const vNom    = v ? v.marque + ' ' + v.immat : vehId;
@@ -14464,6 +14533,11 @@ function afficherRecapMaintenance(vehId, date, km, rec) {
     + alertesHtml
     + '<div style="margin-top:14px;padding:10px 12px;background:var(--bleu-clair);border-radius:8px;font-size:12px;color:var(--texte-sec)">'
     + '📋 ' + nbDeja + ' véhicule' + (nbDeja>1?'s':'') + ' déjà enregistré' + (nbDeja>1?'s':'') + ' pour le ' + formatDateCourt(date) + '</div>'
+    + (champsManquantsMaintenance(rec).length === 0
+        ? '<div style="margin-top:14px;padding:10px 12px;background:var(--vert-clair);border-radius:8px;font-size:13px;color:var(--vert);font-weight:600">'
+          + '✅ Maintenance complète — tous les champs sont remplis.'
+          + '<button class="btn primary" style="width:100%;margin-top:8px" onclick="imprimerFicheMaintenanceA4(' + jsArg(rec.id) + ')">🖨 Imprimer la fiche A4 (avec commentaires garage)</button></div>'
+        : '<div style="margin-top:14px;font-size:12px;color:var(--orange)">⚠️ Relevé incomplet — manque : ' + champsManquantsMaintenance(rec).map(echapperHtml).join(', ') + '</div>')
     + '<div style="display:flex;gap:10px;margin-top:14px">'
     + '<button class="btn" style="flex:1" onclick="imprimerRapportGlobalDuJour(\'' + date + '\')">🖨 Imprimer tout (' + nbDeja + ')</button>'
     + '<button class="btn primary" style="flex:1" onclick="document.getElementById(\'modal-recap-maint\').remove()">OK</button>'
@@ -18673,7 +18747,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261203.1830';
+const APP_VERSION = '261203.1900';
 
 let _swRegistration = null;
 
