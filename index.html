@@ -1741,7 +1741,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261106.1400</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1500</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -1853,6 +1853,8 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
       <option value="2026">2026</option>
       <option value="2027">2027</option>
       <option value="2028">2028</option>
+      <option value="2029">2029</option>
+      <option value="2030">2030</option>
     </select>
     <select id="km-filtre-veh" onchange="renderKilometrage()" style="border:1.5px solid var(--gris-bord);border-radius:6px;padding:6px 10px;font-size:14px">
       <option value="">Tous les véhicules</option>
@@ -1874,6 +1876,9 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
          feuille imprimée (voir imprimerGraphiqueKm), seuls le graphique et
          le tableau croisé ci-dessous le sont. -->
     <div id="km-maint-section" class="no-print"></div>
+
+    <!-- Récapitulatif annuel par véhicule (injecté par renderRecapAnnuelKm) -->
+    <div id="km-recap-annuel"></div>
 
     <!-- Graphique SVG -->
     <div class="form-card" style="padding:16px;margin-bottom:14px;overflow-x:auto">
@@ -8165,7 +8170,7 @@ const AIDE_CONTENU = {
       <p>🛡 <b>Assurance</b> : un seul rappel (la date est la même pour tous les véhicules), <b>15 jours avant l'échéance</b> ; il reste affiché, signalé « expirée », tant que la date n'est pas mise à jour dans les fiches.</p>
       <p>🎂 <b>10 ans du véhicule</b> : un rappel apparaît <b>1 mois avant</b> le 10ᵉ anniversaire de la mise en circulation (date de la fiche véhicule) et disparaît après la date. Il s'affiche dans les Alertes (« À surveiller »), dans la fenêtre de rappels à l'ouverture de l'app et dans la notification du résumé du jour. Le Peugeot 1RER037 (transport de matériel paramédical) n'est pas concerné.</p><p>Chaque alerte propose un raccourci « 📋 Prendre RV » qui ouvre directement le formulaire de RV pré-rempli.</p>`,
   },
-  kilometrage: `<p>Graphique mensuel et tableau croisé des kilomètres par véhicule/année, imprimable. Consultation pour tous (chauffeurs compris, à titre d'information) : les chiffres viennent des relevés de maintenance mensuels saisis par Patrick.</p>`,
+  kilometrage: `<p>📊 <b>Récapitulatif annuel par véhicule</b> (en haut de la page) : pour chaque véhicule, les km parcourus année par année (2026 et suivantes) en barres colorées, avec les totaux de la flotte VSL, la moyenne par mois, le véhicule qui a le plus roulé, un tableau par année et le détail mois par mois de l\'année choisie. Tout est calculé automatiquement à partir des relevés de maintenance : rien à saisir, une nouvelle année apparaît dès son premier relevé. Les km d\'un intervalle sont comptés dans l\'année et le mois du relevé qui le termine ; le 1RER037 est affiché pour information, hors totaux.</p><p>Graphique mensuel et tableau croisé des kilomètres par véhicule/année, imprimable. Consultation pour tous (chauffeurs compris, à titre d'information) : les chiffres viennent des relevés de maintenance mensuels saisis par Patrick.</p>`,
   calendrier: {
     chauffeur: `<p>Échéances et RV du mois — CT, entretiens, réparations, pneus… Cliquer sur un jour affiche le détail des événements de ce jour.</p>`,
     admin: `<p>Échéances et RV du mois — CT, entretiens, réparations, pneus… Cliquer sur un jour affiche le détail des événements de ce jour.</p>`,
@@ -10570,6 +10575,165 @@ function renderAccueil() {
 // KILOMÉTRAGE MENSUEL
 // ============================================================
 
+// ============================================================
+// RÉCAPITULATIF ANNUEL DES KM PAR VÉHICULE (2026 et années suivantes)
+// ============================================================
+/* Calculé en direct à partir des relevés de maintenance : les km d'un
+   intervalle (relevé précédent → relevé suivant) sont attribués à l'année
+   (et au mois) de la date du relevé de fin — même règle que le tableau
+   croisé et la vue d'ensemble. Aucune saisie : le graphique se met à jour
+   tout seul à chaque nouvelle maintenance encodée, et une nouvelle année
+   apparaît automatiquement dès qu'un relevé de cette année existe. */
+const ANNEE_COULEURS = ['#2980b9','#27ae60','#e67e22','#9b59b6','#e74c3c','#16a085','#f39c12'];
+
+function calculerRecapAnnuelKm() {
+  const vehOrdre = ORDRE_VEHICULES.map(id => vehicules.find(v => v.id === id)).filter(v => v && !v.archive);
+  const anneeMin = 2026;
+  const anneeCourante = new Date().getFullYear();
+  let anneeMax = anneeCourante;
+  const donnees = {}; // vehId -> { annees:{A:{km,nb,mois:{M:km},dernier}}, releves }
+  vehOrdre.forEach(v => {
+    const mList = maintenances
+      .filter(m => m.vehId === v.id && m.km && m.date)
+      .map(m => ({ date: m.date, km: parseInt(m.km) }))
+      .filter(m => !isNaN(m.km))
+      .sort((a,b) => a.date.localeCompare(b.date));
+    const d = { annees: {}, dernierReleve: mList.length ? mList[mList.length-1] : null, nbReleves: mList.length };
+    for (let i = 1; i < mList.length; i++) {
+      const delta = mList[i].km - mList[i-1].km;
+      if (delta <= 0) continue;
+      const a = parseInt(mList[i].date.slice(0,4)), mo = parseInt(mList[i].date.slice(5,7)) - 1;
+      if (a < anneeMin) continue;
+      if (a > anneeMax) anneeMax = a;
+      const ya = d.annees[a] || (d.annees[a] = { km: 0, nb: 0, mois: {} });
+      ya.km += delta; ya.nb++; ya.mois[mo] = (ya.mois[mo] || 0) + delta;
+    }
+    donnees[v.id] = d;
+  });
+  const annees = [];
+  for (let a = anneeMin; a <= anneeMax; a++) annees.push(a);
+  return { vehOrdre, donnees, annees };
+}
+
+function renderRecapAnnuelKm(anneeDetail) {
+  const box = document.getElementById('km-recap-annuel');
+  if (!box) return;
+  const { vehOrdre, donnees, annees } = calculerRecapAnnuelKm();
+  const fmt = n => n.toLocaleString('fr-BE');
+  const estInfo = v => v.id === '1RER037';
+  const couleurAn = a => ANNEE_COULEURS[(a - 2026) % ANNEE_COULEURS.length];
+  const kmAn = (v, a) => donnees[v.id]?.annees[a]?.km || 0;
+  const totalFlotte = a => vehOrdre.reduce((s, v) => estInfo(v) ? s : s + kmAn(v, a), 0);
+  const totalVeh = v => annees.reduce((s, a) => s + kmAn(v, a), 0);
+
+  const aucuneDonnee = annees.every(a => vehOrdre.every(v => kmAn(v, a) === 0));
+  if (aucuneDonnee) {
+    box.innerHTML = '<div class="form-card" style="padding:16px;margin-bottom:14px"><h3 style="margin:0 0 6px">📊 Récapitulatif annuel par véhicule</h3>'
+      + '<p style="font-size:13px;color:var(--texte-sec);margin:0">Aucune donnée pour le moment : il faut au moins 2 relevés de maintenance par véhicule.</p></div>';
+    return;
+  }
+
+  // ── Tuiles : total flotte par année ──
+  const tuiles = annees.map(a => {
+    const tot = totalFlotte(a);
+    const moisAvecDonnees = new Set();
+    vehOrdre.forEach(v => { if (!estInfo(v)) Object.keys(donnees[v.id].annees[a]?.mois || {}).forEach(m => moisAvecDonnees.add(m)); });
+    const nbMois = moisAvecDonnees.size;
+    const top = vehOrdre.filter(v => !estInfo(v)).sort((x, y) => kmAn(y, a) - kmAn(x, a))[0];
+    return '<div style="flex:1 1 150px;min-width:140px;border-radius:10px;padding:10px 14px;color:#fff;background:' + couleurAn(a) + '">'
+      + '<div style="font-size:11px;opacity:.85;text-transform:uppercase;letter-spacing:.5px">Flotte VSL · ' + a + '</div>'
+      + '<div style="font-size:22px;font-weight:800">' + (tot ? fmt(tot) + ' km' : '—') + '</div>'
+      + '<div style="font-size:11px;opacity:.85">' + (tot ? '≈ ' + fmt(Math.round(tot / Math.max(1, nbMois))) + ' km/mois · ' + nbMois + ' mois relevé' + (nbMois > 1 ? 's' : '')
+        + (top && kmAn(top, a) ? '<br>+ roulé : ' + echapperHtml(top.immat) + ' (' + fmt(kmAn(top, a)) + ')' : '') : 'pas encore de relevé') + '</div></div>';
+  }).join('');
+
+  // ── Graphique SVG : barres horizontales groupées (une barre par année) ──
+  const lignesGraph = vehOrdre.filter(v => totalVeh(v) > 0 || annees.some(a => kmAn(v, a) > 0));
+  const maxKm = Math.max(1, ...lignesGraph.flatMap(v => annees.map(a => kmAn(v, a))));
+  const W = 760, labelW = 150, padR = 78, barH = 13, gap = 3, rowPad = 12;
+  const rowH = annees.length * (barH + gap) + rowPad;
+  const H = 34 + lignesGraph.length * rowH + 10;
+  const innerW = W - labelW - padR;
+  const pas = maxKm > 40000 ? 10000 : maxKm > 15000 ? 5000 : maxKm > 6000 ? 2000 : 1000;
+  let grille = '';
+  for (let g = 0; g <= maxKm + pas; g += pas) {
+    const x = labelW + g / maxKm * innerW;
+    if (x > W - padR + 4) break;
+    grille += '<line x1="' + x.toFixed(1) + '" y1="26" x2="' + x.toFixed(1) + '" y2="' + (H - 8) + '" stroke="#eee"/>'
+      + '<text x="' + x.toFixed(1) + '" y="20" text-anchor="middle" font-size="9" fill="#999">' + fmt(g) + '</text>';
+  }
+  const barres = lignesGraph.map((v, i) => {
+    const y0 = 34 + i * rowH;
+    const col = VEH_COLORS[ORDRE_VEHICULES.indexOf(v.id) % VEH_COLORS.length];
+    const lib = '<text x="' + (labelW - 8) + '" y="' + (y0 + rowH / 2 - 2) + '" text-anchor="end" font-size="11" font-weight="700" fill="#333">' + echapperHtml(v.immat) + (estInfo(v) ? ' (info)' : '') + '</text>'
+      + '<text x="' + (labelW - 8) + '" y="' + (y0 + rowH / 2 + 10) + '" text-anchor="end" font-size="9" fill="#888">' + echapperHtml(v.marque) + '</text>'
+      + '<rect x="' + (labelW - 4) + '" y="' + y0 + '" width="3" height="' + (rowH - rowPad + 4) + '" rx="1.5" fill="' + col + '"/>';
+    const bs = annees.map((a, k) => {
+      const km = kmAn(v, a), w = km / maxKm * innerW, y = y0 + k * (barH + gap);
+      if (!km) return '<text x="' + (labelW + 4) + '" y="' + (y + barH - 3) + '" font-size="9" fill="#ccc">—</text>';
+      return '<rect x="' + labelW + '" y="' + y + '" width="' + Math.max(2, w).toFixed(1) + '" height="' + barH + '" rx="3" fill="' + couleurAn(a) + '"><title>' + echapperHtml(v.immat) + ' · ' + a + ' : ' + fmt(km) + ' km</title></rect>'
+        + '<text x="' + (labelW + Math.max(2, w) + 5).toFixed(1) + '" y="' + (y + barH - 3) + '" font-size="10" font-weight="600" fill="#444">' + fmt(km) + ' km</text>';
+    }).join('');
+    return lib + bs;
+  }).join('');
+  const legende = annees.map(a => '<span style="display:inline-flex;align-items:center;gap:5px;margin-right:14px;font-size:12px"><span style="width:12px;height:12px;border-radius:3px;background:' + couleurAn(a) + '"></span>' + a + '</span>').join('');
+
+  // ── Tableau récapitulatif par année ──
+  const th = 'padding:7px 8px;font-weight:600;color:var(--texte-sec);border-bottom:1.5px solid var(--gris-bord);font-size:11px;white-space:nowrap;';
+  const td = 'padding:6px 8px;font-size:12px;border-bottom:0.5px solid #f0f0f0;text-align:right;white-space:nowrap;';
+  const totTous = annees.reduce((s, a) => s + totalFlotte(a), 0);
+  const corpsTab = vehOrdre.map(v => {
+    const col = VEH_COLORS[ORDRE_VEHICULES.indexOf(v.id) % VEH_COLORS.length];
+    const d = donnees[v.id];
+    const dr = d.dernierReleve;
+    return '<tr><td style="' + td + 'text-align:left"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:' + col + ';margin-right:5px"></span>'
+      + '<strong>' + echapperHtml(v.immat) + '</strong> <span style="color:var(--texte-sec);font-size:11px">' + echapperHtml(v.marque) + (estInfo(v) ? ' (info, hors total)' : '') + '</span></td>'
+      + annees.map(a => '<td style="' + td + (kmAn(v, a) ? '' : 'color:#ccc') + '">' + (kmAn(v, a) ? fmt(kmAn(v, a)) : '—') + '</td>').join('')
+      + '<td style="' + td + 'font-weight:700;color:var(--bleu)">' + (totalVeh(v) ? fmt(totalVeh(v)) : '—') + '</td>'
+      + '<td style="' + td + 'color:var(--texte-sec)">' + (dr ? fmt(dr.km) + ' km<br><span style="font-size:10px">' + formatDateCourt(dr.date) + '</span>' : '—') + '</td></tr>';
+  }).join('');
+  const piedTab = '<tr style="background:var(--gris-clair)"><td style="' + td + 'text-align:left;font-weight:700">Total flotte VSL</td>'
+    + annees.map(a => '<td style="' + td + 'font-weight:700">' + (totalFlotte(a) ? fmt(totalFlotte(a)) : '—') + '</td>').join('')
+    + '<td style="' + td + 'font-weight:700;color:var(--bleu)">' + (totTous ? fmt(totTous) : '—') + '</td><td style="' + td + '"></td></tr>';
+
+  // ── Détail mensuel de l'année sélectionnée ──
+  const aDet = annees.includes(anneeDetail) ? anneeDetail : annees[annees.length - 1];
+  const totMoisFlotte = MOIS_NOMS.map((_, m) => vehOrdre.reduce((s, v) => estInfo(v) ? s : s + (donnees[v.id].annees[aDet]?.mois[m] || 0), 0));
+  const maxCell = Math.max(1, ...vehOrdre.flatMap(v => MOIS_NOMS.map((_, m) => donnees[v.id].annees[aDet]?.mois[m] || 0)));
+  const corpsMois = vehOrdre.map(v => {
+    const ya = donnees[v.id].annees[aDet];
+    const nbMoisV = ya ? Object.keys(ya.mois).length : 0;
+    return '<tr><td style="' + td + 'text-align:left"><strong>' + echapperHtml(v.immat) + '</strong></td>'
+      + MOIS_NOMS.map((_, m) => {
+        const k = ya?.mois[m] || 0;
+        const alpha = k ? (0.12 + 0.55 * k / maxCell).toFixed(2) : 0;
+        return '<td style="' + td + (k ? 'background:rgba(41,128,185,' + alpha + ')' : 'color:#ddd') + '">' + (k ? fmt(k) : '·') + '</td>';
+      }).join('')
+      + '<td style="' + td + 'font-weight:700">' + (ya ? fmt(ya.km) : '—') + '</td>'
+      + '<td style="' + td + '">' + (ya && nbMoisV ? fmt(Math.round(ya.km / nbMoisV)) : '—') + '</td>'
+      + '<td style="' + td + '">' + (ya && !estInfo(v) && totalFlotte(aDet) ? Math.round(ya.km / totalFlotte(aDet) * 100) + ' %' : '—') + '</td></tr>';
+  }).join('');
+  const piedMois = '<tr style="background:var(--gris-clair)"><td style="' + td + 'text-align:left;font-weight:700">Total flotte</td>'
+    + totMoisFlotte.map(k => '<td style="' + td + 'font-weight:700">' + (k ? fmt(k) : '·') + '</td>').join('')
+    + '<td style="' + td + 'font-weight:700;color:var(--bleu)">' + (totalFlotte(aDet) ? fmt(totalFlotte(aDet)) : '—') + '</td><td style="' + td + '"></td><td style="' + td + '"></td></tr>';
+
+  box.innerHTML = '<div class="form-card" style="padding:16px;margin-bottom:14px">'
+    + '<h3 style="margin:0 0 4px">📊 Récapitulatif annuel par véhicule</h3>'
+    + '<p style="font-size:12px;color:var(--texte-sec);margin:0 0 12px">Km parcourus par chaque véhicule, année par année, calculés automatiquement à partir des relevés de maintenance (un km est compté dans l\'année du relevé qui le termine). Une nouvelle année apparaît dès son premier relevé.</p>'
+    + '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">' + tuiles + '</div>'
+    + '<div style="margin-bottom:6px">' + legende + '</div>'
+    + '<div style="overflow-x:auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="min-width:640px;max-width:' + W + 'px;display:block">' + grille + barres + '</svg></div>'
+    + '<div class="table-wrap" style="margin-top:14px;overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead style="background:var(--gris-clair)"><tr><th style="' + th + 'text-align:left">Véhicule</th>'
+    + annees.map(a => '<th style="' + th + 'text-align:right"><span style="color:' + couleurAn(a) + '">●</span> ' + a + '</th>').join('')
+    + '<th style="' + th + 'text-align:right;color:var(--bleu)">Total</th><th style="' + th + 'text-align:right">Dernier relevé</th></tr></thead><tbody>' + corpsTab + '</tbody><tfoot>' + piedTab + '</tfoot></table></div>'
+    + '<h4 style="margin:18px 0 8px">Détail mois par mois — ' + aDet + ' <span style="font-size:11px;font-weight:400;color:var(--texte-sec)">(année choisie ci-dessus)</span></h4>'
+    + '<div class="table-wrap" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;min-width:760px"><thead style="background:var(--gris-clair)"><tr><th style="' + th + 'text-align:left">Véhicule</th>'
+    + MOIS_NOMS.map(m => '<th style="' + th + 'text-align:right">' + m + '</th>').join('')
+    + '<th style="' + th + 'text-align:right">Total</th><th style="' + th + 'text-align:right">Moy./mois</th><th style="' + th + 'text-align:right">% flotte</th></tr></thead><tbody>' + corpsMois + '</tbody><tfoot>' + piedMois + '</tfoot></table></div>'
+    + '<p style="font-size:11px;color:var(--texte-sec);margin:8px 0 0">1RER037 (transport de matériel) est affiché pour information et n\'entre pas dans les totaux de la flotte VSL. « Moy./mois » = km de l\'année ÷ nombre de mois ayant un relevé.</p>'
+    + '</div>';
+}
+
 const MOIS_NOMS = ['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
 // Couleurs par véhicule (ordre ORDRE_VEHICULES)
 const VEH_COLORS = ['#2980b9','#27ae60','#e67e22','#9b59b6','#1abc9c','#e74c3c','#f39c12','#16a085','#7f8c8d'];
@@ -10591,6 +10755,7 @@ function initKilometrage() {
 
 function renderKilometrage() {
   const annee   = parseInt(document.getElementById('km-annee')?.value || '2026');
+  try { renderRecapAnnuelKm(annee); } catch (e) { console.error('renderRecapAnnuelKm', e); }
   const filtVeh = document.getElementById('km-filtre-veh')?.value || '';
 
   // ── Tableau km entre maintenances ──────────────────────────
@@ -18399,7 +18564,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261106.1400';
+const APP_VERSION = '261203.1500';
 
 let _swRegistration = null;
 
