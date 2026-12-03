@@ -1741,7 +1741,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1800</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1830</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -2448,7 +2448,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
         <label>Kilométrage relevé</label>
         <div class="aide-recherche">
           <input type="number" id="maint-km" placeholder="ex: 72000"
-            oninput="aideKm(); sauvegarderBrouillon(); calculerDiffKm()" onfocus="aideKm()" onblur="setTimeout(()=>fermerAide('aide-km'),200)" />
+            oninput="aideKm(); sauvegarderBrouillon(); calculerDiffKm()" onfocus="this.select(); aideKm()" onblur="setTimeout(()=>fermerAide('aide-km'),200)" />
           <div class="aide-bulle" id="aide-km"></div>
         </div>
         <!-- Info dernier entretien + diff + prochain -->
@@ -4657,29 +4657,28 @@ function prochainSamediFinDeMois() {
   return samediPlusProcheFinMois(nextY, nextM);
 }
 
-/* Date par défaut du formulaire Maintenance — reste sur la date du samedi
-   de fin de mois pendant 5 jours après celle-ci (le temps de faire le tour
-   des 9 véhicules, qui ne se fait pas toujours en une seule journée), avant
-   de basculer sur l'échéance du mois suivant. Volontairement distincte de
-   prochainSamediFinDeMois() (utilisée par le badge de la barre de
-   navigation), qui doit continuer à annoncer la PROCHAINE échéance dès que
-   la précédente est passée. */
-function dateFormulaireMaintenanceParDefaut() {
-  const now = new Date(); now.setHours(0,0,0,0);
-  const samCeMois = samediPlusProcheFinMois(now.getFullYear(), now.getMonth());
-  // Vérifier aussi le samedi du mois PRÉCÉDENT — sans ça, dès le passage au
-  // mois suivant (ex: 1er septembre), le calcul recalculait directement le
-  // samedi de septembre au lieu de vérifier si on était encore dans la
-  // fenêtre des 5 jours suivant celui d'août.
-  const moisPrec   = now.getMonth() === 0 ? 11 : now.getMonth() - 1;
-  const anneePrec  = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
-  const samMoisPrecedent = samediPlusProcheFinMois(anneePrec, moisPrec);
-
-  for (const sam of [samCeMois, samMoisPrecedent]) {
-    const joursDepuis = Math.round((now - sam) / 86400000);
-    if (joursDepuis >= 0 && joursDepuis <= 5) return sam;
+/* Date par défaut du formulaire Maintenance — reste sur le samedi de la
+   dernière tournée (même plusieurs semaines après : le temps de compléter
+   les véhicules manquants, voir le rappel « maintenance incomplète ») et ne
+   bascule sur le samedi de la tournée SUIVANTE que 7 jours avant celui-ci.
+   Volontairement distincte de prochainSamediFinDeMois() (badge de la barre
+   de navigation), qui annonce toujours la PROCHAINE échéance. */
+function dateFormulaireMaintenanceParDefaut(refDate) {
+  const now = new Date(refDate || new Date()); now.setHours(0,0,0,0);
+  const sams = [];
+  for (let k = -1; k <= 1; k++) {
+    const ref = new Date(now.getFullYear(), now.getMonth() + k, 1);
+    sams.push(samediPlusProcheFinMois(ref.getFullYear(), ref.getMonth()));
   }
-  return prochainSamediFinDeMois();
+  sams.sort((a, b) => a - b);
+  const prochains = sams.filter(sam => sam > now);
+  const passes = sams.filter(sam => sam <= now);
+  const suivant = prochains[0];
+  if (suivant) {
+    const joursAvant = Math.round((suivant - now) / 86400000);
+    if (joursAvant <= 7 || !passes.length) return suivant;
+  }
+  return passes[passes.length - 1] || suivant;
 }
 
 // ============================================================
@@ -8202,6 +8201,7 @@ const AIDE_CONTENU = {
     <p style="margin:0 0 8px"><b>Pour faire le tour mensuel des véhicules :</b></p>
     <ol style="margin:0 0 10px;padding-left:20px">
       <li>La carte « Progression du tour » en haut de page affiche les véhicules actifs (un véhicule archivé n'apparaît plus ni dans cette carte ni dans la liste de sélection) : ✅ vert = déjà fait pour la tournée en cours, ⬜ gris = à faire (une tournée garde son samedi de fin de mois comme référence : celle de septembre datée du 03/10 compte pour septembre, pas pour octobre ; chaque tournée accepte les dates jusqu'à 5 jours après son samedi) — cliquer dessus sélectionne directement ce véhicule dans le formulaire.</li>
+      <li>La date proposée reste celle de la dernière tournée (pour compléter les véhicules manquants) et ne passe à la tournée suivante que 7 jours avant le samedi prévu. Le kilométrage est prérempli avec le dernier relevé du véhicule (à corriger si le compteur a changé ; à laisser tel quel pour un véhicule absent).</li>
       <li>Remplir date, kilométrage, niveaux (lave-glace, huile moteur, huile de frein, liquide de refroidissement), éclairage, pneus, état extérieur — huile de frein, liquide de refroidissement, éclairage, pneus et extérieur sont déjà sur « OK » à l'ouverture d'un véhicule, et l'huile moteur l'est aussi pour le 1RER037, TLAM789, TLAM941, TLAN527 et TLAM294 (il suffit de corriger en cas d'anomalie ; le lave-glace reste à saisir) — cases de nettoyage, remarques et, si besoin, photos.</li>
       <li>Si le kilométrage saisi est <b>inférieur</b> au dernier relevé connu pour ce véhicule, une confirmation est demandée avant d'enregistrer (signe fréquent d'une confusion entre deux véhicules) — on peut confirmer malgré tout (ex. relevé correctif).</li>
       <li>Après enregistrement, un récapitulatif liste les alertes détectées (entretien garage proche/dépassé, CT proche/expiré) et le nombre de véhicules déjà faits ce jour, avec un bouton d'impression groupée.</li>
@@ -13275,6 +13275,18 @@ let _maintVehActuel = null; // véhicule actuellement affiché dans le formulair
 
 function brouillonKey(vehId) { return BROUILLON_PREFIX + vehId; }
 
+/* Dernier kilométrage relevé pour un véhicule : dernière maintenance
+   enregistrée (par date), à défaut le km de la fiche véhicule. Sert à
+   préremplir le champ « Kilométrage relevé » — à corriger si le compteur a
+   changé ; inchangé pour un véhicule absent (immobilisé, prêt, mission). */
+function dernierKmReleve(vehId) {
+  const dern = maintenances.filter(m => m.vehId === vehId && parseInt(m.km) > 0)
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.id - a.id))[0];
+  if (dern) return parseInt(dern.km);
+  const v = vehicules.find(x => x.id === vehId);
+  return v && parseInt(v.km) > 0 ? parseInt(v.km) : null;
+}
+
 /* Sauvegarde tous les champs du formulaire en localStorage, pour le véhicule actuellement sélectionné */
 function sauvegarderBrouillon() {
   const vehId = document.getElementById('maint-veh')?.value;
@@ -13317,11 +13329,18 @@ function chargerDraftVehicule(vehId) {
         if (id.endsWith('-custom') && data[id]) el.style.display = '';
       }
     });
+    // Un brouillon ancien peut contenir un km périmé (ou vide) : on garde la
+    // saisie seulement si elle dépasse le dernier relevé connu.
+    const kmBrouillon = document.getElementById('maint-km');
+    if (kmBrouillon) {
+      const dk = dernierKmReleve(vehId);
+      if (dk && !(parseInt(kmBrouillon.value) > dk)) kmBrouillon.value = String(dk);
+    }
     _photosEnCours = data['_photos'] || [];
     rafraichirPreviewPhotos();
   } else {
     // Pas de brouillon pour ce véhicule → valeurs par défaut
-    const kmEl = document.getElementById('maint-km'); if (kmEl) kmEl.value = '';
+    const kmEl = document.getElementById('maint-km'); if (kmEl) { const dk = dernierKmReleve(vehId); kmEl.value = dk ? String(dk) : ''; }
     ['maint-lg','maint-hm','maint-hf','maint-lr','maint-ecl','maint-pneus','maint-ext'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -18654,7 +18673,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261203.1800';
+const APP_VERSION = '261203.1830';
 
 let _swRegistration = null;
 
