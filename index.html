@@ -1051,6 +1051,11 @@ td.ok { color: var(--vert); font-weight: 600; }
   background: var(--blanc); border-radius: 12px; width: 100%; max-width: 500px;
   max-height: 90vh; overflow-y: auto; padding: 20px;
 }
+/* Mode d'emploi / aide en plein écran (bouton « ⛶ Plein écran ») */
+.modal-overlay.plein-ecran { padding: 0 !important; align-items: stretch !important; }
+.modal-overlay.plein-ecran .modal { max-width: none !important; width: 100% !important; height: 100vh; height: 100dvh; max-height: none !important; border-radius: 0 !important; }
+.modal-overlay.plein-ecran #mode-emploi-contenu, .modal-overlay.plein-ecran #aide-page-contenu { font-size: 15px !important; line-height: 1.5; max-width: 940px; width: 100%; margin: 0 auto; }
+.modal-overlay.plein-ecran #modal-mode-emploi-entete { max-width: 940px; width: 100%; margin: 0 auto; }
 .modal h2 { font-size: 18px; margin-bottom: 16px; }
 .modal-close { float: right; background: none; border: none; font-size: 22px; color: var(--gris); margin-top: -4px; }
 
@@ -1741,7 +1746,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1930</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1945</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -3633,7 +3638,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <div class="modal" style="max-width:480px">
     <button class="modal-close" onclick="closeModal('modal-aide-page')">✕</button>
     <h2 id="aide-page-titre">❓ Aide</h2>
-    <div style="margin:-4px 0 10px"><button class="btn btn-sm" onclick="imprimerModeEmploi('page')">🖨 Imprimer cette aide</button></div>
+    <div style="margin:-4px 0 10px"><button class="btn btn-sm" onclick="imprimerModeEmploi('page')">🖨 Imprimer cette aide</button> <button class="btn btn-sm btn-plein-ecran" onclick="basculerPleinEcranAide('modal-aide-page')">⛶ Plein écran</button></div>
     <div id="aide-page-contenu" style="font-size:13px"></div>
   </div>
 </div>
@@ -3653,13 +3658,13 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
          partie du bloc qui défilait entièrement : un clic sur un raccourci du
          sommaire faisait disparaître la croix en haut de la zone, obligeant à
          remonter tout en haut pour fermer. -->
-    <div style="padding:20px 20px 0;flex-shrink:0">
+    <div id="modal-mode-emploi-entete" style="padding:20px 20px 0;flex-shrink:0">
       <button class="modal-close" onclick="closeModal('modal-mode-emploi')" style="position:relative;z-index:1">✕</button>
       <h2 style="margin-bottom:4px">📖 Mode d'emploi</h2>
       <p style="font-size:12px;color:var(--texte-sec);margin-bottom:8px">
         Uniquement les fonctions accessibles à votre compte.
       </p>
-      <div style="margin-bottom:12px"><button class="btn btn-sm" onclick="imprimerModeEmploi('complet')">🖨 Imprimer le mode d'emploi</button></div>
+      <div style="margin-bottom:12px"><button class="btn btn-sm" onclick="imprimerModeEmploi('complet')">🖨 Imprimer le mode d'emploi</button> <button class="btn btn-sm btn-plein-ecran" onclick="basculerPleinEcranAide('modal-mode-emploi')">⛶ Plein écran</button></div>
       <div id="mode-emploi-sommaire" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px"></div>
     </div>
     <div id="mode-emploi-contenu" style="font-size:13px;overflow-y:auto;padding:0 20px 20px"></div>
@@ -8333,7 +8338,7 @@ const AIDE_CONTENU = {
     chauffeur: `<ul style="margin:0;padding-left:20px">
         <li>Mode gros caractères, numéro de portable (pour être rappelé en cas de besoin), changement de mot de passe (8 caractères minimum ; mot de passe oublié : « Mot de passe oublié ? » sur l'écran de connexion — l'e-mail de réinitialisation est en français).</li>
         <li>Activation des notifications (résumé quotidien à 7h).</li>
-        <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4.</li>
+        <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4, et un bouton « ⛶ Plein écran » l'affiche sur tout l'écran (« 🗗 Réduire » pour revenir).</li>
         <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe, notifications, boîte à idées).</p>`,
@@ -13252,7 +13257,18 @@ async function saveVehEdit(vehId) {
 }
 
 function closeModal(id) {
-  document.getElementById(id).classList.remove('open');
+  const m = document.getElementById(id);
+  m.classList.remove('open');
+  if (m.classList.contains('plein-ecran')) basculerPleinEcranAide(id); // revient à la taille normale pour la prochaine ouverture
+}
+
+/* Bascule le mode d'emploi (#modal-mode-emploi) ou l'aide de la page
+   (#modal-aide-page) entre taille normale et plein écran. */
+function basculerPleinEcranAide(modalId) {
+  const m = document.getElementById(modalId);
+  if (!m) return;
+  const plein = m.classList.toggle('plein-ecran');
+  m.querySelectorAll('.btn-plein-ecran').forEach(b => { b.textContent = plein ? '🗗 Réduire' : '⛶ Plein écran'; });
 }
 
 // ============================================================
@@ -18790,7 +18806,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261203.1930';
+const APP_VERSION = '261203.1945';
 
 let _swRegistration = null;
 
