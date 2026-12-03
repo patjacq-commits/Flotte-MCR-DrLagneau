@@ -1741,7 +1741,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1900</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1930</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -3633,6 +3633,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <div class="modal" style="max-width:480px">
     <button class="modal-close" onclick="closeModal('modal-aide-page')">✕</button>
     <h2 id="aide-page-titre">❓ Aide</h2>
+    <div style="margin:-4px 0 10px"><button class="btn btn-sm" onclick="imprimerModeEmploi('page')">🖨 Imprimer cette aide</button></div>
     <div id="aide-page-contenu" style="font-size:13px"></div>
   </div>
 </div>
@@ -3655,9 +3656,10 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
     <div style="padding:20px 20px 0;flex-shrink:0">
       <button class="modal-close" onclick="closeModal('modal-mode-emploi')" style="position:relative;z-index:1">✕</button>
       <h2 style="margin-bottom:4px">📖 Mode d'emploi</h2>
-      <p style="font-size:12px;color:var(--texte-sec);margin-bottom:14px">
+      <p style="font-size:12px;color:var(--texte-sec);margin-bottom:8px">
         Uniquement les fonctions accessibles à votre compte.
       </p>
+      <div style="margin-bottom:12px"><button class="btn btn-sm" onclick="imprimerModeEmploi('complet')">🖨 Imprimer le mode d'emploi</button></div>
       <div id="mode-emploi-sommaire" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px"></div>
     </div>
     <div id="mode-emploi-contenu" style="font-size:13px;overflow-y:auto;padding:0 20px 20px"></div>
@@ -8146,7 +8148,7 @@ const AIDE_CONTENU = {
       <p>🔔 <b>Rappels à l'ouverture de l'app</b> : à chaque connexion (ou retour dans l'app), une fenêtre récapitule les CT/entretiens à traiter, les RV du jour ou dans les 48 h, vos rappels personnels et les bons de commande CT à imprimer (voir « Rendez-Vous »).</p>`,
   },
   vehicules: {
-    chauffeur: `<p>Consultation uniquement — fiche de chaque véhicule (📋 Détail, 🗂 Récapitulatif). Quand le véhicule a une photo, une petite vignette s'affiche à gauche de son nom : touchez-la pour l'agrandir (touchez à nouveau pour fermer). Un véhicule immobilisé affiche son motif et « jusqu'au … » si une date de fin est connue ; il redevient disponible automatiquement le lendemain de cette date. Le badge d'entretien de la carte affiche « ENT OK » (vert), « Entretien ⚠️ » en <b>orange</b> quand l'entretien approche (kilométrage restant sous le seuil, ou échéance à moins de 30 jours) sans qu'aucun critère soit dépassé, et « Entretien ⚠️ » en <b>rouge</b> dès que le kilométrage OU l'échéance à 1 an (VSL) / 2 ans (camionnette) est dépassé. Les RV garage et CT se clôturent aussi tout seuls : quand la fiche indique un dernier entretien à la date du RV ou après, ou une nouvelle date de CT, le RV « planifié » correspondant passe à « effectué ». Dans la fenêtre de rappels, ✅ Effectué d'un RV garage ouvre le formulaire (km + date) qui met la fiche à jour, et le bouton « Tout marquer effectué » solde d'un coup les RV en retard hors garage/CT (avec confirmation). La date d'échéance dépassée s'affiche en rouge sur la carte. 🖨 <b>Fiche A4</b> : quand un relevé est enregistré avec tous ses champs remplis, le récapitulatif propose d'imprimer une fiche A4 (véhicule, n° de châssis, date, kilométrage, tous les contrôles, cases cochées, remarques) avec les commentaires garage de la même tournée, lus au moment de l'impression. 🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur) ; les véhicules indisponibles et archivés sont ignorés, et « 🚫 Absent » écarte un véhicule (prêt, mission…) pour la tournée sur l'appareil utilisé. Il disparaît dès que tout est complet. Le badge CT suit le même principe : « CT OK » (vert), « CT ⚠️ » en <b>orange</b> quand le contrôle technique expire dans 30 jours ou moins (ou si la date est inconnue), en <b>rouge</b> dès que la date de validité est dépassée. Le n° de châssis s'affiche sous la plaque, sur une ligne dédiée pleine largeur (« VF1… (châssis) », en gras sur fond crème), directement sur la carte du véhicule, sans chevaucher les autres infos. Le bouton « 📋 Copier » copie le numéro et l'affiche en très grand dans une fenêtre, avec une version par groupes de 4 pour le dicter sans se tromper (à communiquer à l'assurance, au dépanneur, au contrôle technique…). Un appui sur le numéro le sélectionne aussi en entier. Les en-têtes des cartes d'une même rangée sont alignés. Le n° se saisit à la création du véhicule, ou une seule fois dans « ✏️ Modifier » (champ « 🔢 N° de châssis ») ; une fois rempli il est verrouillé (🔓 pour corriger une faute de frappe).</p>`,
+    chauffeur: `<p>Consultation uniquement — fiche de chaque véhicule (📋 Détail, 🗂 Récapitulatif). Quand le véhicule a une photo, une petite vignette s'affiche à gauche de son nom : touchez-la pour l'agrandir (touchez à nouveau pour fermer). Un véhicule immobilisé affiche son motif et « jusqu'au … » si une date de fin est connue ; il redevient disponible automatiquement le lendemain de cette date. Le badge d'entretien de la carte affiche « ENT OK » (vert), « Entretien ⚠️ » en <b>orange</b> quand l'entretien approche (kilométrage restant sous le seuil, ou échéance à moins de 30 jours) sans qu'aucun critère soit dépassé, et « Entretien ⚠️ » en <b>rouge</b> dès que le kilométrage OU l'échéance à 1 an (VSL) / 2 ans (camionnette) est dépassé. Les RV garage et CT se clôturent aussi tout seuls : quand la fiche indique un dernier entretien à la date du RV ou après, ou une nouvelle date de CT, le RV « planifié » correspondant passe à « effectué ». Dans la fenêtre de rappels, ✅ Effectué d'un RV garage ouvre le formulaire (km + date) qui met la fiche à jour, et le bouton « Tout marquer effectué » solde d'un coup les RV en retard hors garage/CT (avec confirmation). La date d'échéance dépassée s'affiche en rouge sur la carte. Le badge CT suit le même principe : « CT OK » (vert), « CT ⚠️ » en <b>orange</b> quand le contrôle technique expire dans 30 jours ou moins (ou si la date est inconnue), en <b>rouge</b> dès que la date de validité est dépassée. Le n° de châssis s'affiche sous la plaque, sur une ligne dédiée pleine largeur (« VF1… (châssis) », en gras sur fond crème), directement sur la carte du véhicule, sans chevaucher les autres infos. Le bouton « 📋 Copier » copie le numéro et l'affiche en très grand dans une fenêtre, avec une version par groupes de 4 pour le dicter sans se tromper (à communiquer à l'assurance, au dépanneur, au contrôle technique…). Un appui sur le numéro le sélectionne aussi en entier. Les en-têtes des cartes d'une même rangée sont alignés. Le n° se saisit à la création du véhicule, ou une seule fois dans « ✏️ Modifier » (champ « 🔢 N° de châssis ») ; une fois rempli il est verrouillé (🔓 pour corriger une faute de frappe).</p>`,
     admin: `<ul style="margin:0;padding-left:20px">
         <li>ℹ️ <b>Info / Immobilisation véhicule</b> (texte libre affiché dans « Infos spéciales ») : quand vous <b>remplacez ou effacez</b> une info déjà écrite (bouton ℹ️ de la fiche ou ✕ des Infos spéciales), l'app demande « Conserver l'ancienne info ? ». <b>Oui</b> : elle est rangée dans le 📓 Journal du véhicule (« Ancienne info », date d'origine, déjà « réglée », visible aussi dans le récapitulatif) ; <b>Non</b> : remplacée sans trace ; <b>Annuler</b> : rien ne change. Chaque changement est aussi écrit dans l'historique avec le texte complet.</li>
         <li>📓 <b>Journal</b> : le bouton « 📓 Journal » de la fiche permet de noter un événement sur le véhicule (voyant ou message au tableau de bord, incident, constat du garage…) avec la date, le km (facultatif) et une photo réduite (facultatif). Choisir « 🔶 À suivre » garde la note dans les alertes (⚠️ À surveiller, rubrique « 📓 Journal véhicule », avec le nombre de jours écoulés) jusqu'à ce que vous cliquiez sur « ✅ Marquer réglé » (la date et la solution du garage sont conservées). « ↩ Rouvrir » remet la note à suivre ; ✏️ la modifie ; 🗑 la supprime. Les notes apparaissent aussi dans le Récapitulatif du véhicule (filtre « 📓 Journal »). Réservé à Angélique et Patrick : les chauffeurs ne voient jamais ces notes.</li>
@@ -8209,6 +8211,8 @@ const AIDE_CONTENU = {
     <p style="margin:0 0 8px"><b>Autres cas :</b></p>
     <ul style="margin:0;padding-left:20px">
       <li>Changer de véhicule sans avoir enregistré conserve automatiquement un brouillon par véhicule (sauvegardé dans ce navigateur) — rien n'est perdu en passant de l'un à l'autre.</li>
+      <li>🖨 <b>Fiche A4</b> : quand un relevé est enregistré avec tous ses champs remplis, le récapitulatif propose d'imprimer une fiche A4 (véhicule, n° de châssis, date, kilométrage, tous les contrôles, cases cochées, remarques) avec les commentaires garage de la même tournée, lus au moment de l'impression.</li>
+      <li>🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur) ; les véhicules indisponibles et archivés sont ignorés, et « 🚫 Absent » écarte un véhicule (prêt, mission…) pour la tournée sur l'appareil utilisé. Il disparaît dès que tout est complet.</li>
       <li>Modifier ou supprimer une entrée se fait depuis « Historique » ou « Historique maintenances » ; la carte de progression se met à jour en conséquence.</li>
       <li>⚠️ Les photos sont conservées uniquement dans ce navigateur (stockage local) : elles ne sont pas synchronisées entre appareils ni envoyées sur le serveur. Pour les consulter ailleurs, faire une impression/export PDF depuis cet appareil.</li>
       <li>Le kilométrage affiché sur la fiche véhicule provient toujours de la maintenance la plus récente ; l'« Entretien garage » (onglet Rendez-Vous) est un suivi séparé et indépendant.</li>
@@ -8329,6 +8333,7 @@ const AIDE_CONTENU = {
     chauffeur: `<ul style="margin:0;padding-left:20px">
         <li>Mode gros caractères, numéro de portable (pour être rappelé en cas de besoin), changement de mot de passe (8 caractères minimum ; mot de passe oublié : « Mot de passe oublié ? » sur l'écran de connexion — l'e-mail de réinitialisation est en français).</li>
         <li>Activation des notifications (résumé quotidien à 7h).</li>
+        <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4.</li>
         <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe, notifications, boîte à idées).</p>`,
@@ -8432,6 +8437,44 @@ function ouvrirModeEmploiComplet() {
   }).join('');
 
   document.getElementById('modal-mode-emploi')?.classList.add('open');
+}
+
+/* Impression du mode d'emploi sur A4 : soit tout le mode d'emploi accessible
+   au compte connecté (portee 'complet', sommaire + une section par onglet),
+   soit seulement l'aide de la page affichée (portee 'page'). Même contenu
+   (AIDE_TITRES / AIDE_CONTENU) que à l'écran : rien à maintenir en double. */
+function imprimerModeEmploi(portee) {
+  let pages;
+  if (portee === 'page') {
+    const pageActive = document.querySelector('.page.active');
+    const id = pageActive ? pageActive.id.replace(/^page-/, '') : null;
+    pages = id && AIDE_CONTENU[id] ? [{ id }] : [];
+  } else {
+    pages = PAGES_MODE_EMPLOI.filter(p => p.acces());
+  }
+  if (!pages.length) { toast('Aucune aide à imprimer.'); return; }
+
+  const titreDe = id => AIDE_TITRES[id] || id;
+  const sommaire = portee === 'page' ? '' :
+    '<div class="sommaire"><b>Sommaire</b><ol>' + pages.map(p => '<li>' + titreDe(p.id) + '</li>').join('') + '</ol></div>';
+  const corps = pages.map(p =>
+    '<section><h2>' + titreDe(p.id) + '</h2>'
+    + (contenuAideRole(p.id) || '<p>Aucune information disponible.</p>') + '</section>').join('');
+  const qui = (typeof currentUser !== 'undefined' && currentUser && currentUser.nom) ? currentUser.nom : '';
+  const ver = (typeof APP_VERSION !== 'undefined') ? APP_VERSION : '';
+
+  const html = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Mode d\'emploi — MCR Opont Flotte</title>'
+    + '<style>@page{size:A4;margin:15mm 14mm} *{box-sizing:border-box} body{font-family:Arial,sans-serif;font-size:12.5px;line-height:1.45;color:#222;margin:0}'
+    + '.entete{background:#c0392b;color:#fff;padding:10px 14px;border-radius:6px;margin-bottom:12px} .entete h1{margin:0;font-size:20px} .entete div{font-size:12px;margin-top:2px}'
+    + 'h2{font-size:16px;color:#c0392b;border-bottom:2px solid #c0392b;padding-bottom:3px;margin:18px 0 8px;break-after:avoid;page-break-after:avoid}'
+    + 'section{break-inside:auto} p{margin:0 0 8px} ul,ol{margin:0 0 8px;padding-left:20px} li{margin-bottom:4px;break-inside:avoid;page-break-inside:avoid}'
+    + '.sommaire{border:1px solid #ccc;border-radius:6px;padding:8px 14px;margin-bottom:6px;columns:2;column-gap:30px} .sommaire ol{margin:6px 0 0;padding-left:18px}'
+    + 'a{color:inherit;text-decoration:none} button{display:none}'
+    + '</style></head><body>'
+    + '<div class="entete"><h1>Maison Croix-Rouge d\'Opont — Mode d\'emploi</h1>'
+    + '<div>MCR Opont Flotte' + (ver ? ' — version ' + ver : '') + (qui ? ' — compte : ' + echapperHtml(qui) : '') + ' — imprimé le ' + new Date().toLocaleDateString('fr-BE') + '</div></div>'
+    + sommaire + corps + '</body></html>';
+  ouvrirImpression(html);
 }
 
 function showPage(id, btn) {
@@ -18747,7 +18790,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261203.1900';
+const APP_VERSION = '261203.1930';
 
 let _swRegistration = null;
 
