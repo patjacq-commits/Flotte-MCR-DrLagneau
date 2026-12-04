@@ -1746,7 +1746,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1400</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1430</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -2448,6 +2448,18 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
       <div class="form-group">
         <label>Véhicule</label>
         <select id="maint-veh" onchange="changerVehiculeMaint()"></select>
+      </div>
+      <div class="form-group" id="maint-absence-groupe">
+        <label>Véhicule absent ?</label>
+        <select id="maint-absence" onchange="majAffichageAbsenceMaint(); sauvegarderBrouillon()">
+          <option value="">Non — véhicule présent</option>
+          <option value="Prêt à une autre MCR">🚫 Prêt à une autre MCR</option>
+          <option value="En mission">🚫 En mission</option>
+          <option value="Immobilisé au garage">🚫 Immobilisé au garage</option>
+          <option value="En réparation">🚫 En réparation</option>
+          <option value="__other__">✏️ Autre motif…</option>
+        </select>
+        <input type="text" id="maint-absence-autre" placeholder="Motif de l'absence (retenu pour la prochaine fois)" style="display:none;margin-top:6px" oninput="sauvegarderBrouillon()" />
       </div>
       <div class="form-group">
         <label>Kilométrage relevé</label>
@@ -8217,7 +8229,9 @@ const AIDE_CONTENU = {
     <ul style="margin:0;padding-left:20px">
       <li>Changer de véhicule sans avoir enregistré conserve automatiquement un brouillon par véhicule (sauvegardé dans ce navigateur) — rien n'est perdu en passant de l'un à l'autre.</li>
       <li>🖨 <b>Fiche A4</b> : quand un relevé est enregistré avec tous ses champs remplis, le récapitulatif propose d'imprimer une fiche A4 (véhicule, n° de châssis, date, kilométrage, tous les contrôles, cases cochées, remarques) avec les commentaires garage de la même tournée, lus au moment de l'impression.</li>
-      <li>🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur) ; les véhicules indisponibles et archivés sont ignorés, et « 🚫 Absent » (avec confirmation) écarte un véhicule (prêt, mission…) pour la tournée en cours, sur tous les appareils et pour tous les admins ; « ↩ Rétablir » l'annule (dans la fenêtre de rappels ou sous la « Progression du tour »), et l'écartement s'arrête de lui-même à la tournée suivante. Il disparaît dès que tout est complet.</li>
+      <li>🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur). Les véhicules absents y restent avec leur motif (« à compléter au retour ») ; les véhicules indisponibles et archivés sont ignorés. Il disparaît dès que tout est complet.</li>
+      <li>🚫 <b>Véhicule absent</b> : dans le relevé mensuel, le choix « Véhicule absent ? » permet d'indiquer le motif (prêt à une autre MCR, en mission, immobilisé au garage, en réparation, ou « Autre motif… » à saisir à la main — il est mémorisé et reproposé ensuite). Seuls la date, le véhicule et le motif sont enregistrés ; au retour du véhicule, encodez un relevé complet : l'absence est alors levée.</li>
+      <li>🟠 <b>Progression du tour</b> : ✅ vert = relevé complet ; ⚠️ orange = relevé incomplet (les champs manquants sont écrits sur la pastille ; un clic ouvre le relevé pour le compléter) ; 🚫 bleu = absent (avec le motif) ; ⬜ gris = pas encore de relevé.</li>
       <li>Modifier ou supprimer une entrée se fait depuis « Historique » ou « Historique maintenances » ; la carte de progression se met à jour en conséquence.</li>
       <li>⚠️ Les photos sont conservées uniquement dans ce navigateur (stockage local) : elles ne sont pas synchronisées entre appareils ni envoyées sur le serveur. Pour les consulter ailleurs, faire une impression/export PDF depuis cet appareil.</li>
       <li>Le kilométrage affiché sur la fiche véhicule provient toujours de la maintenance la plus récente ; l'« Entretien garage » (onglet Rendez-Vous) est un suivi séparé et indépendant.</li>
@@ -13320,7 +13334,68 @@ const CHAMPS_MAINT = [
   'maint-ext','maint-mouches','maint-moteur','maint-adblue-fait','maint-carwash-fait','maint-rem',
   'maint-lg-custom','maint-hm-custom','maint-hf-custom','maint-lr-custom',
   'maint-ecl-custom','maint-pneus-custom','maint-ext-custom',
+  'maint-absence','maint-absence-autre',
 ];
+
+/* ── Absence d'un véhicule lors de la tournée (prêt, mission, garage, réparation, autre) ──
+   Encodée dans le relevé : champ `absence` (texte du motif). Les motifs ajoutés à la main
+   sont mémorisés sur l'appareil (localStorage) et proposés ensuite dans la liste. */
+const MOTIFS_ABSENCE_STD = ['Prêt à une autre MCR', 'En mission', 'Immobilisé au garage', 'En réparation'];
+const MOTIFS_ABSENCE_KEY = 'mcr_motifs_absence';
+function motifsAbsencePerso() {
+  try { return JSON.parse(localStorage.getItem(MOTIFS_ABSENCE_KEY) || '[]'); } catch (e) { return []; }
+}
+function injecterMotifsAbsence() {
+  const sel = document.getElementById('maint-absence');
+  if (!sel) return;
+  [...sel.options].filter(o => o.dataset.custom).forEach(o => o.remove());
+  const autre = [...sel.options].find(o => o.value === '__other__');
+  motifsAbsencePerso().forEach(val => {
+    const o = document.createElement('option');
+    o.value = val; o.textContent = '🚫 ' + val; o.dataset.custom = '1';
+    sel.insertBefore(o, autre || null);
+  });
+}
+function majAffichageAbsenceMaint() {
+  const sel = document.getElementById('maint-absence');
+  const t = document.getElementById('maint-absence-autre');
+  if (!sel || !t) return;
+  t.style.display = sel.value === '__other__' ? '' : 'none';
+  if (sel.value === '__other__') t.focus();
+}
+// Motif saisi dans le formulaire ('' = présent). Mémorise un motif manuel nouveau.
+function lireMotifAbsenceForm(memoriser) {
+  const sel = document.getElementById('maint-absence');
+  if (!sel || !sel.value) return '';
+  if (sel.value !== '__other__') return sel.value;
+  const txt = (document.getElementById('maint-absence-autre')?.value || '').trim();
+  const motif = txt || 'Autre';
+  if (memoriser && txt && !MOTIFS_ABSENCE_STD.includes(txt)) {
+    const l = motifsAbsencePerso();
+    if (!l.some(x => x.toLowerCase() === txt.toLowerCase())) { l.push(txt); try { localStorage.setItem(MOTIFS_ABSENCE_KEY, JSON.stringify(l)); } catch (e) {} injecterMotifsAbsence(); }
+  }
+  return motif;
+}
+
+/* État d'un véhicule pour une tournée (YYYY-MM) :
+   'complet' (un ou plusieurs relevés, union = tous les champs), 'absent' (relevé d'absence,
+   sans relevé complet), 'incomplet' (relevé(s) mais champs manquants), 'aucun'. */
+const CHAMPS_MAINT_COURTS = { km:'km', lg:'lave-glace', hm:'h. moteur', hf:'h. frein', lr:'refroid.', ecl:'éclairage', pneus:'pneus', ext:'extérieur' };
+function etatMaintVehTour(vehId, tourKey) {
+  const recs = maintenances.filter(m => m.vehId === vehId && tourDeDate(m.date) === tourKey);
+  const reels = recs.filter(r => !r.absence);
+  const abs = recs.filter(r => r.absence).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.id - a.id));
+  const manqueCles = CHAMPS_MAINT_COMPLETS.filter(([c]) => !reels.some(r => {
+    const val = r[c];
+    return val !== undefined && val !== null && String(val).trim() !== '' && !(c === 'km' && !(parseInt(val) > 0));
+  })).map(([c]) => c);
+  const manque = manqueCles.map(c => CHAMPS_MAINT_COMPLETS.find(x => x[0] === c)[1]);
+  const dernierReel = reels.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.id - a.id))[0] || null;
+  if (reels.length && !manqueCles.length) return { etat: 'complet', manque: [], manqueCles: [], motif: '', recId: dernierReel.id };
+  if (abs.length) return { etat: 'absent', manque, manqueCles, motif: abs[0].absence, recId: abs[0].id };
+  if (reels.length) return { etat: 'incomplet', manque, manqueCles, motif: '', recId: dernierReel.id };
+  return { etat: 'aucun', manque, manqueCles, motif: '', recId: null };
+}
 
 // Champs remis à "OK" par défaut quand aucun brouillon n'existe pour le véhicule.
 // Lave-glace est EXCLU : c'est un consommable dont la quantité réellement
@@ -13415,9 +13490,12 @@ function chargerDraftVehicule(vehId) {
       const el = document.getElementById(id);
       if (el) el.checked = false;
     });
+    const absSel = document.getElementById('maint-absence'); if (absSel) absSel.value = '';
+    const absTxt = document.getElementById('maint-absence-autre'); if (absTxt) absTxt.value = '';
     _photosEnCours = [];
     rafraichirPreviewPhotos();
   }
+  majAffichageAbsenceMaint();
 
   // Date de relevé : toujours la date calculée automatiquement (celle de l'entête),
   // sauf si elle a été adaptée manuellement AUJOURD'HUI (ajustement ponctuel en cours de saisie).
@@ -13543,34 +13621,46 @@ function renderProgressionMaintenance() {
     .map(id => vehicules.find(v => v.id === id))
     .filter(v => v && !v.archive);
 
-  let nbFaits = 0;
+  let nbComplets = 0, nbIncomplets = 0, nbAbsents = 0;
+  const admin = userIsAdmin();
+  const choisir = id => `document.getElementById('maint-veh').value=${jsArg(id)};changerVehiculeMaint()`;
   chips.innerHTML = vehActifs.map(v => {
-    const fait = maintenances.some(m => m.vehId === v.id && tourDeDate(m.date) === moisCible);
-    if (fait) nbFaits++;
-    return fait
-      ? `<span style="font-size:12px;font-weight:600;background:var(--vert-clair);color:var(--vert);` +
-        `padding:4px 10px;border-radius:12px;white-space:nowrap">✅ ${v.immat}</span>`
-      : `<button onclick="document.getElementById('maint-veh').value=${jsArg(v.id)};changerVehiculeMaint()" ` +
-        `style="font-size:12px;font-weight:600;background:var(--gris-clair);color:var(--texte-sec);` +
-        `border:1.5px dashed var(--gris-bord);padding:3px 9px;border-radius:12px;cursor:pointer;white-space:nowrap">⬜ ${v.immat}</button>`;
+    const e = etatMaintVehTour(v.id, moisCible);
+    if (e.etat === 'complet') {
+      nbComplets++;
+      return `<span style="font-size:12px;font-weight:600;background:var(--vert-clair);color:var(--vert);` +
+        `padding:4px 10px;border-radius:12px;white-space:nowrap">✅ ${v.immat}</span>`;
+    }
+    if (e.etat === 'incomplet') {
+      nbIncomplets++;
+      const liste = e.manqueCles.map(c => CHAMPS_MAINT_COURTS[c]).join(', ');
+      const action = admin && e.recId ? `editHistItem('maintenance',${e.recId})` : choisir(v.id);
+      return `<button onclick="${action}" title="Relevé incomplet — manque : ${echapperHtml(liste)}" ` +
+        `style="font-size:12px;font-weight:700;background:#fff3e0;color:#b45309;border:2px solid var(--orange);` +
+        `padding:3px 9px;border-radius:12px;cursor:pointer;text-align:left;line-height:1.25">` +
+        `⚠️ ${v.immat}<br><span style="font-weight:600;font-size:11px">manque : ${echapperHtml(liste)}</span></button>`;
+    }
+    if (e.etat === 'absent') {
+      nbAbsents++;
+      return `<button onclick="${choisir(v.id)}" title="Absent — saisir un relevé complet au retour du véhicule" ` +
+        `style="font-size:12px;font-weight:600;background:var(--bleu-clair);color:var(--bleu);border:1.5px solid var(--bleu);` +
+        `padding:3px 9px;border-radius:12px;cursor:pointer;text-align:left;line-height:1.25">` +
+        `🚫 ${v.immat}<br><span style="font-size:11px">${echapperHtml(e.motif)}</span></button>`;
+    }
+    return `<button onclick="${choisir(v.id)}" ` +
+      `style="font-size:12px;font-weight:600;background:var(--gris-clair);color:var(--texte-sec);` +
+      `border:1.5px dashed var(--gris-bord);padding:3px 9px;border-radius:12px;cursor:pointer;white-space:nowrap">⬜ ${v.immat}</button>`;
   }).join('');
 
-  compteur.textContent = `${nbFaits}/${vehActifs.length} véhicule${vehActifs.length > 1 ? 's' : ''} fait${nbFaits > 1 ? 's' : ''}`;
-  compteur.style.color = nbFaits === vehActifs.length ? 'var(--vert)' : 'var(--texte-sec)';
-
-  // Véhicules écartés du rappel « maintenance incomplète » (admins) : permet de les rétablir
-  let zoneEcartes = document.getElementById('maint-progression-ecartes');
-  if (!zoneEcartes) {
-    zoneEcartes = document.createElement('div');
-    zoneEcartes.id = 'maint-progression-ecartes';
-    zoneEcartes.style.cssText = 'margin-top:8px;font-size:12px;color:var(--texte-sec)';
-    chips.parentNode.appendChild(zoneEcartes);
-  }
-  const ec = userIsAdmin() ? vehiculesEcartesRappelMaint() : null;
-  zoneEcartes.innerHTML = ec && ec.liste.length
-    ? '🚫 Écartés du rappel pour cette tournée :' + ec.liste.map(v => '<span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px"><b>' + echapperHtml(v.immat) + '</b>'
-        + '<button class="btn btn-sm" style="font-size:11px;padding:1px 7px" onclick="retablirVehiculeRappelMaint(' + jsArg(v.id) + ')">↩ Rétablir</button></span>').join('')
-    : '';
+  const parts = [`${nbComplets}/${vehActifs.length} complet${nbComplets > 1 ? 's' : ''}`];
+  if (nbIncomplets) parts.push(`⚠️ ${nbIncomplets} incomplet${nbIncomplets > 1 ? 's' : ''}`);
+  if (nbAbsents) parts.push(`🚫 ${nbAbsents} absent${nbAbsents > 1 ? 's' : ''}`);
+  const restants = vehActifs.length - nbComplets - nbIncomplets - nbAbsents;
+  if (restants) parts.push(`⬜ ${restants} à faire`);
+  compteur.textContent = parts.join(' · ');
+  compteur.style.color = nbComplets === vehActifs.length ? 'var(--vert)' : (nbIncomplets ? '#b45309' : 'var(--texte-sec)');
+  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.1430)
+  document.getElementById('maint-progression-ecartes')?.remove();
 }
 
 /* ── Options personnalisées persistées par champ ───────────────
@@ -13605,6 +13695,7 @@ function injecterCustomOpts(selId) {
 /* Appelé au chargement de l'onglet Maintenance */
 function injecterToutesCustomOpts() {
   ['maint-lg','maint-hm','maint-hf','maint-lr','maint-ecl','maint-pneus','maint-ext'].forEach(injecterCustomOpts);
+  injecterMotifsAbsence();
 }
 
 /* Gère "Autre…" : affiche le champ texte et, à la validation (blur/Enter), enregistre l'option */
@@ -14315,7 +14406,8 @@ async function saveMaintenance() {
 
   const date  = document.getElementById('maint-date').value;
   const km    = parseInt(document.getElementById('maint-km').value);
-  if (!date || !vehId || !km) { toast('Veuillez remplir au moins la date, le véhicule et le kilométrage.'); return; }
+  const absence = lireMotifAbsenceForm(true);
+  if (!date || !vehId || (!km && !absence)) { toast('Veuillez remplir au moins la date, le véhicule et le kilométrage (sauf véhicule absent).'); return; }
 
   // AJOUTÉ (01/10) : jusqu'ici, un kilométrage inférieur au dernier relevé
   // connu n'affichait qu'un avertissement visuel (voir calculerDiffKm) sans
@@ -14330,7 +14422,7 @@ async function saveMaintenance() {
   const dernierKmCheck = dernierMaintCheck
     ? parseInt(dernierMaintCheck.km)
     : (vehPourCheck?.dernier_entretien_km ? parseInt(vehPourCheck.dernier_entretien_km) : null);
-  if (dernierKmCheck && km < dernierKmCheck) {
+  if (!absence && dernierKmCheck && km < dernierKmCheck) {
     const vNomCheck = vehPourCheck ? vehPourCheck.marque + ' ' + vehPourCheck.immat : vehId;
     const continuer = confirm(
       `⚠️ Le kilométrage saisi (${km.toLocaleString('fr-BE')} km) est INFÉRIEUR au dernier relevé ` +
@@ -14344,23 +14436,27 @@ async function saveMaintenance() {
   const photos = await encodePhotos();
   let photoUrls = photos.map(p => ({ name: p.name, url: p.data, path: null }));
 
+  // Véhicule absent : seuls la date, le véhicule, le motif (et le km s'il est connu) sont retenus ;
+  // les autres champs restent vides (ils ne comptent pas pour la complétude de la tournée).
+  const vide = id => absence ? '' : getSelectVal(id, id + '-custom');
   const rec = {
     id: Date.now(),
-    date, vehId, km,
-    lg:     getSelectVal('maint-lg',    'maint-lg-custom'),
-    hm:     getSelectVal('maint-hm',    'maint-hm-custom'),
-    hf:     getSelectVal('maint-hf',    'maint-hf-custom'),
-    lr:     getSelectVal('maint-lr',    'maint-lr-custom'),
-    ecl:    getSelectVal('maint-ecl',   'maint-ecl-custom'),
-    pneus:  getSelectVal('maint-pneus', 'maint-pneus-custom'),
-    ext:    getSelectVal('maint-ext',   'maint-ext-custom'),
-    mouches: document.getElementById('maint-mouches')?.checked || false,
-    moteur:  document.getElementById('maint-moteur')?.checked || false,
+    date, vehId, km: km > 0 ? km : '',
+    ...(absence ? { absence } : {}),
+    lg:     vide('maint-lg'),
+    hm:     vide('maint-hm'),
+    hf:     vide('maint-hf'),
+    lr:     vide('maint-lr'),
+    ecl:    vide('maint-ecl'),
+    pneus:  vide('maint-pneus'),
+    ext:    vide('maint-ext'),
+    mouches: absence ? false : (document.getElementById('maint-mouches')?.checked || false),
+    moteur:  absence ? false : (document.getElementById('maint-moteur')?.checked || false),
     // AJOUTÉ (04/10) : purement informatif, visible dans l'historique —
     // n'écrit jamais rien dans les collections "adblues"/"carwashes" (voir
     // rappelAdBlueCarWash juste après l'enregistrement).
-    adblueFait:  document.getElementById('maint-adblue-fait')?.checked || false,
-    carwashFait: document.getElementById('maint-carwash-fait')?.checked || false,
+    adblueFait:  absence ? false : (document.getElementById('maint-adblue-fait')?.checked || false),
+    carwashFait: absence ? false : (document.getElementById('maint-carwash-fait')?.checked || false),
     photosData: photoUrls,
     rem: document.getElementById('maint-rem').value
   };
@@ -14417,6 +14513,11 @@ async function saveMaintenance() {
   if (document.getElementById('page-accueil').classList.contains('active')) renderAccueil();
   if (document.getElementById('page-kilometrage').classList.contains('active')) renderKilometrage();
 
+  if (absence) {
+    toast('🚫 Absence enregistrée : ' + (vNom ? vNom.immat + ' — ' : '') + absence + '. À compléter au retour du véhicule.');
+    try { verifierEntretiensUrgents(); } catch (e) {}
+    return;
+  }
   // Récapitulatif avec alertes pour ce véhicule
   afficherRecapMaintenance(vehId, date, km, rec);
 
@@ -14729,6 +14830,9 @@ function renderMaintTable() {
           ? `${echapperHtml(v.marque)}<br><span style="font-family:monospace;font-size:10px;
               background:#333;color:#fff;padding:0 4px;border-radius:2px">${echapperHtml(v.immat)}</span>`
           : echapperHtml(String(m.vehId));
+        const vNomAbs = m.absence
+          ? vNom + `<br><span style="font-size:10px;font-weight:700;background:var(--bleu-clair);color:var(--bleu);padding:1px 6px;border-radius:8px">🚫 ${echapperHtml(m.absence)}</span>`
+          : vNom;
 
         // Photos : d'abord Firestore (dans m.photosData), sinon localStorage
         const photos = (m.photosData && m.photosData.length) ? m.photosData : (photosLS[m.id] || m.photos || []);
@@ -14754,7 +14858,7 @@ function renderMaintTable() {
         const vide = x => !x;
         return `<tr>
           ${cel('Date', formatDate(m.date), false, 'white-space:nowrap;font-weight:600')}
-          ${cel('Véhicule', vNom, false, 'font-size:12px')}
+          ${cel('Véhicule', vNomAbs, false, 'font-size:12px')}
           ${cel('Km', m.km ? parseInt(m.km).toLocaleString('fr-BE')+' km' : '—', !m.km, 'white-space:nowrap')}
           ${cel('Lave-glace', fmt(m.lg), vide(m.lg), 'text-align:center')}
           ${cel('Huile moteur', fmt(m.hm), vide(m.hm), 'text-align:center')}
@@ -14804,6 +14908,9 @@ function clearMaintForm() {
   });
   const kmEl = document.getElementById('maint-km'); if(kmEl) kmEl.value = '';
   const remEl = document.getElementById('maint-rem'); if(remEl) remEl.value = '';
+  const absSelC = document.getElementById('maint-absence'); if (absSelC) absSelC.value = '';
+  const absTxtC = document.getElementById('maint-absence-autre'); if (absTxtC) absTxtC.value = '';
+  majAffichageAbsenceMaint();
   _photosEnCours = [];
   const photosEl = document.getElementById('maint-photos'); if(photosEl) photosEl.value = '';
   const galerieEl = document.getElementById('maint-photos-galerie'); if(galerieEl) galerieEl.value = '';
@@ -16625,20 +16732,11 @@ function verifierEntretiensUrgents() {
     const inc = maintenanceIncompleteTour();
     if (inc) {
       const lignesHtml = inc.lignes.map(l =>
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0">'
-        + '<span><b>' + echapperHtml(l.v.immat) + '</b> — '
-        + (l.aucun ? '<span style="color:var(--rouge);font-weight:600">aucun relevé</span>'
-                   : 'manque : ' + l.manque.map(echapperHtml).join(', ')) + '</span>'
-        + '<button class="btn btn-sm" style="font-size:11px;padding:2px 8px;white-space:nowrap" title="Véhicule absent (prêt, mission, garage…) : ne plus le rappeler pour cette tournée"'
-        + ' onclick="marquerVehiculeAbsentRappelMaint(' + jsArg(inc.tourKey) + ',' + jsArg(l.v.id) + ')">🚫 Absent</button></div>'
+        '<div style="padding:3px 0"><b>' + echapperHtml(l.v.immat) + '</b> — '
+        + (l.absence ? '🚫 <span style="color:var(--bleu);font-weight:600">absent : ' + echapperHtml(l.absence) + '</span> <span style="color:var(--texte-sec)">— à compléter au retour</span>'
+          : l.aucun ? '<span style="color:var(--rouge);font-weight:600">aucun relevé</span>'
+          : 'manque : ' + l.manque.map(echapperHtml).join(', ')) + '</div>'
       ).join('');
-      const ecartes = vehiculesEcartesRappelMaint();
-      const ecartesHtml = ecartes && ecartes.liste.length
-        ? '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--gris-bord);font-size:12px;color:var(--texte-sec)">🚫 Écartés pour cette tournée :'
-          + ecartes.liste.map(v => '<span style="display:inline-flex;align-items:center;gap:4px;margin:3px 0 0 8px"><b>' + echapperHtml(v.immat) + '</b>'
-            + '<button class="btn btn-sm" style="font-size:11px;padding:1px 7px" onclick="retablirVehiculeRappelMaint(' + jsArg(v.id) + ')">↩ Rétablir</button></span>').join('')
-          + '</div>'
-        : '';
       const moisNom = inc.samedi.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
       items.push({
         v: null, type: 'maint', priorite: PRIORITE.planifier,
@@ -16646,9 +16744,9 @@ function verifierEntretiensUrgents() {
         _icone: '🔧',
         badge: 'Incomplète', badgeCouleur: 'var(--orange)', badgeFond: '#fef5e7',
         titre: 'Maintenance mensuelle incomplète — ' + inc.lignes.length + ' véhicule' + (inc.lignes.length > 1 ? 's' : ''),
-        detail: 'Tournée du ' + formatDate(toLocalYMD(inc.samedi)) + '<div style="margin-top:4px">' + lignesHtml + '</div>' + ecartesHtml,
+        detail: 'Tournée du ' + formatDate(toLocalYMD(inc.samedi)) + '<div style="margin-top:4px">' + lignesHtml + '</div>',
         actionsHtml: '<button class="btn btn-sm primary" style="width:100%;margin-top:6px" onclick="allerALaMaintenanceDepuisRappel()">🔧 Aller à la Maintenance</button>'
-          + '<div style="font-size:11px;color:var(--texte-sec);margin-top:4px">Un relevé déjà encodé se complète depuis « Historique maintenances ». 🚫 Absent = véhicule absent : écarté du rappel pour cette tournée sur tous les appareils (« ↩ Rétablir » pour annuler).</div>',
+          + '<div style="font-size:11px;color:var(--texte-sec);margin-top:4px">Un relevé déjà encodé se complète en cliquant sa pastille orange sous « Progression du tour ». Véhicule absent : encodez son motif dans le relevé (« Véhicule absent ? »).</div>',
       });
     }
   }
@@ -16722,24 +16820,12 @@ function verifierEntretiensUrgents() {
 // (kilométrage, lave-glace, huile moteur, huile de frein, liquide de
 // refroidissement, éclairage, pneus, extérieur). Sont ignorés : les véhicules
 // archivés, les véhicules « indisponibles » (immobilisés / en réparation / en
-// prêt) et ceux marqués « absent » depuis le rappel (champ absent_tour de la
-// fiche véhicule : partagé entre tous les appareils, valable pour UNE tournée
-// puis automatiquement sans effet ; réversible avec « Rétablir »).
+// prêt) et Les véhicules absents (motif encodé dans le relevé : champ `absence`) restent
+// listés avec leur motif, « à compléter au retour ».
 const CHAMPS_MAINT_COMPLETS = [
   ['km', 'kilométrage'], ['lg', 'lave-glace'], ['hm', 'huile moteur'], ['hf', 'huile de frein'],
   ['lr', 'liquide de refroidissement'], ['ecl', 'éclairage'], ['pneus', 'pneus'], ['ext', 'extérieur'],
 ];
-function lireAbsentsTour(tourKey) {
-  return vehicules.filter(v => v.absent_tour === tourKey).map(v => v.id);
-}
-// Véhicules écartés du rappel pour la tournée active (null hors fenêtre de rappel).
-function vehiculesEcartesRappelMaint(refDate) {
-  const t = tourMaintenanceARappeler(refDate);
-  if (!t) return null;
-  const ids = lireAbsentsTour(t.tourKey);
-  const liste = ORDRE_VEHICULES.map(id => vehicules.find(v => v.id === id)).filter(v => v && !v.archive && ids.includes(v.id));
-  return { tourKey: t.tourKey, liste };
-}
 function tourMaintenanceARappeler(refDate) {
   const auj = new Date(refDate || new Date()); auj.setHours(0, 0, 0, 0);
   for (let k = -1; k <= 0; k++) {
@@ -16756,42 +16842,13 @@ function tourMaintenanceARappeler(refDate) {
 function maintenanceIncompleteTour(refDate) {
   const t = tourMaintenanceARappeler(refDate);
   if (!t) return null;
-  const absents = lireAbsentsTour(t.tourKey);
   const lignes = [];
-  ORDRE_VEHICULES.map(id => vehicules.find(v => v.id === id)).filter(v => v && !v.archive && !v.indisponible && !absents.includes(v.id)).forEach(v => {
-    const recs = maintenances.filter(m => m.vehId === v.id && tourDeDate(m.date) === t.tourKey);
-    if (!recs.length) { lignes.push({ v, aucun: true, manque: [] }); return; }
-    const manque = CHAMPS_MAINT_COMPLETS.filter(([c]) => !recs.some(r => {
-      const val = r[c];
-      return val !== undefined && val !== null && String(val).trim() !== '' && !(c === 'km' && !(parseInt(val) > 0));
-    })).map(([, lib]) => lib);
-    if (manque.length) lignes.push({ v, aucun: false, manque });
+  ORDRE_VEHICULES.map(id => vehicules.find(v => v.id === id)).filter(v => v && !v.archive && !v.indisponible).forEach(v => {
+    const e = etatMaintVehTour(v.id, t.tourKey);
+    if (e.etat === 'complet') return;
+    lignes.push({ v, aucun: e.etat === 'aucun', manque: e.manque, absence: e.etat === 'absent' ? e.motif : '' });
   });
   return lignes.length ? { ...t, lignes } : null;
-}
-async function marquerVehiculeAbsentRappelMaint(tourKey, vehId) {
-  if (!userIsAdmin()) return;
-  const v = vehicules.find(x => x.id === vehId);
-  if (!v) return;
-  const ok = await demanderOuiNon('Écarter ce véhicule du rappel ?',
-    v.immat + ' (absent : prêt, mission, garage…) ne sera plus rappelé pour cette tournée, sur tous les appareils. Vous pourrez le rétablir à tout moment.',
-    'Oui, écarter', 'Annuler');
-  if (!ok) return;
-  v.absent_tour = tourKey;
-  await saveAll();
-  toast('🚫 ' + v.immat + ' écarté du rappel de cette tournée');
-  verifierEntretiensUrgents();
-  try { renderProgressionMaintenance(); } catch (e) {}
-}
-async function retablirVehiculeRappelMaint(vehId) {
-  if (!userIsAdmin()) return;
-  const v = vehicules.find(x => x.id === vehId);
-  if (!v) return;
-  delete v.absent_tour;
-  await saveAll();
-  toast('↩ ' + v.immat + ' rétabli dans le rappel');
-  verifierEntretiensUrgents();
-  try { renderProgressionMaintenance(); } catch (e) {}
 }
 function allerALaMaintenanceDepuisRappel() {
   document.getElementById('modal-entretien-urgent')?.remove();
@@ -17622,8 +17679,10 @@ function editHistItem(srcType, srcId) {
       { label:'🔧 Nettoyé moteur',   type:'checkbox', key:'moteur',     val: !!m.moteur },
       { label:'💧 AdBlue fait',      type:'checkbox', key:'adblueFait', val: !!m.adblueFait },
       { label:'🚿 Car Wash fait',    type:'checkbox', key:'carwashFait',val: !!m.carwashFait },
+      { label:'🚫 Motif d\'absence (vide = présent)', type:'text', key:'absence', val: m.absence || '' },
       { label:'Remarques',        type:'text',   key:'rem',     val: m.rem || '' },
     ], (changes) => {
+      if (changes.absence !== undefined && !String(changes.absence).trim()) { delete changes.absence; delete m.absence; }
       // BUG CORRIGÉ (01/10) : les champs Car Wash et AdBlue (litres/montant)
       // ont été retirés de ce modal — ces deux suivis se font désormais sur
       // leurs propres onglets dédiés (🚿 Car Wash, 💧 AdBlue) et
@@ -18854,7 +18913,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261204.1400';
+const APP_VERSION = '261204.1430';
 
 let _swRegistration = null;
 
