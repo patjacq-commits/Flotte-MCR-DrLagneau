@@ -1746,7 +1746,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261203.1945</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1400</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -8217,7 +8217,7 @@ const AIDE_CONTENU = {
     <ul style="margin:0;padding-left:20px">
       <li>Changer de véhicule sans avoir enregistré conserve automatiquement un brouillon par véhicule (sauvegardé dans ce navigateur) — rien n'est perdu en passant de l'un à l'autre.</li>
       <li>🖨 <b>Fiche A4</b> : quand un relevé est enregistré avec tous ses champs remplis, le récapitulatif propose d'imprimer une fiche A4 (véhicule, n° de châssis, date, kilométrage, tous les contrôles, cases cochées, remarques) avec les commentaires garage de la même tournée, lus au moment de l'impression.</li>
-      <li>🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur) ; les véhicules indisponibles et archivés sont ignorés, et « 🚫 Absent » écarte un véhicule (prêt, mission…) pour la tournée sur l'appareil utilisé. Il disparaît dès que tout est complet.</li>
+      <li>🔧 <b>Rappel « maintenance incomplète »</b> : dans la fenêtre de rappels, à partir du lendemain du samedi de la tournée et pendant 14 jours, l'appli liste les véhicules sans relevé ou dont le relevé n'a pas tous les champs (kilométrage, lave-glace, huile moteur, huile de frein, liquide de refroidissement, éclairage, pneus, extérieur) ; les véhicules indisponibles et archivés sont ignorés, et « 🚫 Absent » (avec confirmation) écarte un véhicule (prêt, mission…) pour la tournée en cours, sur tous les appareils et pour tous les admins ; « ↩ Rétablir » l'annule (dans la fenêtre de rappels ou sous la « Progression du tour »), et l'écartement s'arrête de lui-même à la tournée suivante. Il disparaît dès que tout est complet.</li>
       <li>Modifier ou supprimer une entrée se fait depuis « Historique » ou « Historique maintenances » ; la carte de progression se met à jour en conséquence.</li>
       <li>⚠️ Les photos sont conservées uniquement dans ce navigateur (stockage local) : elles ne sont pas synchronisées entre appareils ni envoyées sur le serveur. Pour les consulter ailleurs, faire une impression/export PDF depuis cet appareil.</li>
       <li>Le kilométrage affiché sur la fiche véhicule provient toujours de la maintenance la plus récente ; l'« Entretien garage » (onglet Rendez-Vous) est un suivi séparé et indépendant.</li>
@@ -13557,6 +13557,20 @@ function renderProgressionMaintenance() {
 
   compteur.textContent = `${nbFaits}/${vehActifs.length} véhicule${vehActifs.length > 1 ? 's' : ''} fait${nbFaits > 1 ? 's' : ''}`;
   compteur.style.color = nbFaits === vehActifs.length ? 'var(--vert)' : 'var(--texte-sec)';
+
+  // Véhicules écartés du rappel « maintenance incomplète » (admins) : permet de les rétablir
+  let zoneEcartes = document.getElementById('maint-progression-ecartes');
+  if (!zoneEcartes) {
+    zoneEcartes = document.createElement('div');
+    zoneEcartes.id = 'maint-progression-ecartes';
+    zoneEcartes.style.cssText = 'margin-top:8px;font-size:12px;color:var(--texte-sec)';
+    chips.parentNode.appendChild(zoneEcartes);
+  }
+  const ec = userIsAdmin() ? vehiculesEcartesRappelMaint() : null;
+  zoneEcartes.innerHTML = ec && ec.liste.length
+    ? '🚫 Écartés du rappel pour cette tournée :' + ec.liste.map(v => '<span style="display:inline-flex;align-items:center;gap:4px;margin-left:8px"><b>' + echapperHtml(v.immat) + '</b>'
+        + '<button class="btn btn-sm" style="font-size:11px;padding:1px 7px" onclick="retablirVehiculeRappelMaint(' + jsArg(v.id) + ')">↩ Rétablir</button></span>').join('')
+    : '';
 }
 
 /* ── Options personnalisées persistées par champ ───────────────
@@ -16618,6 +16632,13 @@ function verifierEntretiensUrgents() {
         + '<button class="btn btn-sm" style="font-size:11px;padding:2px 8px;white-space:nowrap" title="Véhicule absent (prêt, mission, garage…) : ne plus le rappeler pour cette tournée"'
         + ' onclick="marquerVehiculeAbsentRappelMaint(' + jsArg(inc.tourKey) + ',' + jsArg(l.v.id) + ')">🚫 Absent</button></div>'
       ).join('');
+      const ecartes = vehiculesEcartesRappelMaint();
+      const ecartesHtml = ecartes && ecartes.liste.length
+        ? '<div style="margin-top:8px;padding-top:6px;border-top:1px dashed var(--gris-bord);font-size:12px;color:var(--texte-sec)">🚫 Écartés pour cette tournée :'
+          + ecartes.liste.map(v => '<span style="display:inline-flex;align-items:center;gap:4px;margin:3px 0 0 8px"><b>' + echapperHtml(v.immat) + '</b>'
+            + '<button class="btn btn-sm" style="font-size:11px;padding:1px 7px" onclick="retablirVehiculeRappelMaint(' + jsArg(v.id) + ')">↩ Rétablir</button></span>').join('')
+          + '</div>'
+        : '';
       const moisNom = inc.samedi.toLocaleDateString('fr-BE', { month: 'long', year: 'numeric' });
       items.push({
         v: null, type: 'maint', priorite: PRIORITE.planifier,
@@ -16625,9 +16646,9 @@ function verifierEntretiensUrgents() {
         _icone: '🔧',
         badge: 'Incomplète', badgeCouleur: 'var(--orange)', badgeFond: '#fef5e7',
         titre: 'Maintenance mensuelle incomplète — ' + inc.lignes.length + ' véhicule' + (inc.lignes.length > 1 ? 's' : ''),
-        detail: 'Tournée du ' + formatDate(toLocalYMD(inc.samedi)) + '<div style="margin-top:4px">' + lignesHtml + '</div>',
+        detail: 'Tournée du ' + formatDate(toLocalYMD(inc.samedi)) + '<div style="margin-top:4px">' + lignesHtml + '</div>' + ecartesHtml,
         actionsHtml: '<button class="btn btn-sm primary" style="width:100%;margin-top:6px" onclick="allerALaMaintenanceDepuisRappel()">🔧 Aller à la Maintenance</button>'
-          + '<div style="font-size:11px;color:var(--texte-sec);margin-top:4px">Un relevé déjà encodé se complète depuis « Historique maintenances ». 🚫 Absent = véhicule absent, sans rappel pour cette tournée (sur cet appareil).</div>',
+          + '<div style="font-size:11px;color:var(--texte-sec);margin-top:4px">Un relevé déjà encodé se complète depuis « Historique maintenances ». 🚫 Absent = véhicule absent : écarté du rappel pour cette tournée sur tous les appareils (« ↩ Rétablir » pour annuler).</div>',
       });
     }
   }
@@ -16701,14 +16722,23 @@ function verifierEntretiensUrgents() {
 // (kilométrage, lave-glace, huile moteur, huile de frein, liquide de
 // refroidissement, éclairage, pneus, extérieur). Sont ignorés : les véhicules
 // archivés, les véhicules « indisponibles » (immobilisés / en réparation / en
-// prêt) et ceux marqués « absent » depuis le rappel (mémorisé sur cet appareil).
+// prêt) et ceux marqués « absent » depuis le rappel (champ absent_tour de la
+// fiche véhicule : partagé entre tous les appareils, valable pour UNE tournée
+// puis automatiquement sans effet ; réversible avec « Rétablir »).
 const CHAMPS_MAINT_COMPLETS = [
   ['km', 'kilométrage'], ['lg', 'lave-glace'], ['hm', 'huile moteur'], ['hf', 'huile de frein'],
   ['lr', 'liquide de refroidissement'], ['ecl', 'éclairage'], ['pneus', 'pneus'], ['ext', 'extérieur'],
 ];
-function cleAbsentsTour(tourKey) { return 'mcr_maint_rappel_abs_' + tourKey; }
 function lireAbsentsTour(tourKey) {
-  try { return JSON.parse(localStorage.getItem(cleAbsentsTour(tourKey)) || '[]'); } catch (e) { return []; }
+  return vehicules.filter(v => v.absent_tour === tourKey).map(v => v.id);
+}
+// Véhicules écartés du rappel pour la tournée active (null hors fenêtre de rappel).
+function vehiculesEcartesRappelMaint(refDate) {
+  const t = tourMaintenanceARappeler(refDate);
+  if (!t) return null;
+  const ids = lireAbsentsTour(t.tourKey);
+  const liste = ORDRE_VEHICULES.map(id => vehicules.find(v => v.id === id)).filter(v => v && !v.archive && ids.includes(v.id));
+  return { tourKey: t.tourKey, liste };
 }
 function tourMaintenanceARappeler(refDate) {
   const auj = new Date(refDate || new Date()); auj.setHours(0, 0, 0, 0);
@@ -16739,11 +16769,29 @@ function maintenanceIncompleteTour(refDate) {
   });
   return lignes.length ? { ...t, lignes } : null;
 }
-function marquerVehiculeAbsentRappelMaint(tourKey, vehId) {
-  const l = lireAbsentsTour(tourKey);
-  if (!l.includes(vehId)) l.push(vehId);
-  try { localStorage.setItem(cleAbsentsTour(tourKey), JSON.stringify(l)); } catch (e) {}
+async function marquerVehiculeAbsentRappelMaint(tourKey, vehId) {
+  if (!userIsAdmin()) return;
+  const v = vehicules.find(x => x.id === vehId);
+  if (!v) return;
+  const ok = await demanderOuiNon('Écarter ce véhicule du rappel ?',
+    v.immat + ' (absent : prêt, mission, garage…) ne sera plus rappelé pour cette tournée, sur tous les appareils. Vous pourrez le rétablir à tout moment.',
+    'Oui, écarter', 'Annuler');
+  if (!ok) return;
+  v.absent_tour = tourKey;
+  await saveAll();
+  toast('🚫 ' + v.immat + ' écarté du rappel de cette tournée');
   verifierEntretiensUrgents();
+  try { renderProgressionMaintenance(); } catch (e) {}
+}
+async function retablirVehiculeRappelMaint(vehId) {
+  if (!userIsAdmin()) return;
+  const v = vehicules.find(x => x.id === vehId);
+  if (!v) return;
+  delete v.absent_tour;
+  await saveAll();
+  toast('↩ ' + v.immat + ' rétabli dans le rappel');
+  verifierEntretiensUrgents();
+  try { renderProgressionMaintenance(); } catch (e) {}
 }
 function allerALaMaintenanceDepuisRappel() {
   document.getElementById('modal-entretien-urgent')?.remove();
@@ -18806,7 +18854,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261203.1945';
+const APP_VERSION = '261204.1400';
 
 let _swRegistration = null;
 
