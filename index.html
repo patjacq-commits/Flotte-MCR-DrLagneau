@@ -1746,7 +1746,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1720</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1740</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -7696,7 +7696,8 @@ function initAdBlueOnglet() {
   window._adbluePreselectVeh = null;
   const selFilt = document.getElementById('ab-filter-veh');
   if (selFilt && selFilt.options.length <= 1) {
-    vehicules.forEach(v => {
+    // Seuls les véhicules concernés par l'AdBlue (liste VEHICULES_ADBLUE), pas toute la flotte
+    vehicules.filter(v => VEHICULES_ADBLUE.includes(v.id)).forEach(v => {
       const opt = document.createElement('option');
       opt.value = v.id; opt.textContent = v.marque + ' — ' + v.immat;
       selFilt.appendChild(opt);
@@ -13683,7 +13684,7 @@ function renderProgressionMaintenance() {
   if (restants) parts.push(`⬜ ${restants} à faire`);
   compteur.textContent = parts.join(' · ');
   compteur.style.color = nbComplets === vehActifs.length ? 'var(--vert)' : (nbIncomplets ? '#b45309' : 'var(--texte-sec)');
-  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.1720)
+  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.1740)
   document.getElementById('maint-progression-ecartes')?.remove();
 }
 
@@ -18966,7 +18967,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261204.1720';
+const APP_VERSION = '261204.1740';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
