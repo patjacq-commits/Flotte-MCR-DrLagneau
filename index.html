@@ -1746,7 +1746,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1650</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1720</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -3143,7 +3143,8 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
       </div>
       <div class="form-group">
         <label>Véhicule</label>
-        <select id="ab-ong-veh"></select>
+        <select id="ab-ong-veh" onchange="majDernierAdBlue()"></select>
+        <div id="ab-ong-dernier" style="font-size:12px;color:var(--texte-sec);margin-top:5px"></div>
       </div>
       <div class="form-group">
         <label>Volume (litres)</label>
@@ -7650,6 +7651,28 @@ async function sendMessageChauf() {
   document.body.appendChild(divConf);
 }
 
+/* Dernier apport AdBlue du véhicule sélectionné : affiche sa date, sa quantité et son km,
+   et propose ce km par défaut dans le champ « Kilométrage » (modifiable). */
+function dernierApportAdBlue(vehId) {
+  return adblues.filter(a => a.vehId === vehId)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.id - a.id))[0] || null;
+}
+function majDernierAdBlue() {
+  const vehId = document.getElementById('ab-ong-veh')?.value;
+  const info  = document.getElementById('ab-ong-dernier');
+  const kmEl  = document.getElementById('ab-ong-km');
+  if (!vehId) { if (info) info.textContent = ''; return; }
+  const dern = dernierApportAdBlue(vehId);
+  const kmDern = dern && parseInt(dern.km) > 0 ? parseInt(dern.km) : null;
+  if (info) {
+    info.innerHTML = dern
+      ? '💧 Dernier apport : <b>' + formatDate(dern.date) + '</b> — <b>' + Number(dern.litre).toLocaleString('fr-BE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' L</b>'
+        + (kmDern ? ' — à <b>' + kmDern.toLocaleString('fr-BE') + ' km</b>' : ' — km non renseigné')
+      : '💧 Aucun apport enregistré pour ce véhicule.';
+  }
+  if (kmEl) kmEl.value = kmDern || '';
+}
+
 function initAdBlueOnglet() {
   // Formulaire admin
   const selVeh = document.getElementById('ab-ong-veh');
@@ -7679,11 +7702,8 @@ function initAdBlueOnglet() {
       selFilt.appendChild(opt);
     });
   }
-  const vehId = selVeh ? selVeh.value : null;
-  const veh   = vehId ? vehicules.find(x => x.id === vehId) : null;
-  const kmEl  = document.getElementById('ab-ong-km');
-  if (kmEl && veh) kmEl.value = veh.km;
   document.getElementById('ab-ong-date').value = toLocalYMD(new Date());
+  majDernierAdBlue();
   renderAdBlueTable();
 
   // Commandes de fûts AdBlue — superadmin uniquement
@@ -7718,8 +7738,8 @@ function saveAdBlueOnglet() {
 
 function clearABForm() {
   document.getElementById('ab-ong-litre').value = '10.00';
-  document.getElementById('ab-ong-km').value = '';
   document.getElementById('ab-ong-date').value = toLocalYMD(new Date());
+  majDernierAdBlue(); // km par défaut = km du dernier apport (celui qu'on vient d'enregistrer)
   const contEl = document.getElementById('ab-ong-contenant');
   if (contEl) contEl.value = 'bidon';
 }
@@ -8322,9 +8342,9 @@ const AIDE_CONTENU = {
     <p>👉 Besoin de planifier une permutation ou une crevaison à l'avance ? Cet onglet est le seul endroit pour le faire — le menu « Rendez-Vous » n'en propose plus l'option et y renvoie directement.</p>`,
   adblue: {
     chauffeur: `<p>Consultation uniquement — récapitulatif annuel par véhicule et historique des pleins. La saisie d'un plein est réservée à Angélique et Patrick.</p>`,
-    admin: `<p style="margin:0 0 4px"><b>Plein par véhicule</b> (« Enregistrer un ajout AdBlue ») : date, véhicule, volume, kilométrage (optionnel).</p>
+    admin: `<p style="margin:0 0 4px"><b>Plein par véhicule</b> (« Enregistrer un ajout AdBlue ») : date, véhicule (une ligne rappelle la date et la quantité du dernier apport), volume, kilométrage (optionnel ; proposé par défaut : celui du dernier apport, à corriger avec le km actuel).</p>
       <p><b>Provenance</b> : « 🧴 Bidon / à la pompe » (par défaut — aucun impact sur le stock de fûts) ou « ⛽ Fût » (déduit le volume du stock de fûts géré par Patrick). À choisir « Fût » uniquement quand le plein est effectivement pris sur un fût de 200 L livré.</p>`,
-    superadmin: `<p style="margin:0 0 4px"><b>Plein par véhicule</b> (« Enregistrer un ajout AdBlue ») : date, véhicule, volume, kilométrage (optionnel), provenance « Bidon » ou « Fût » (voir ci-dessous).</p>
+    superadmin: `<p style="margin:0 0 4px"><b>Plein par véhicule</b> (« Enregistrer un ajout AdBlue ») : date, véhicule (une ligne rappelle la date et la quantité du dernier apport), volume, kilométrage (optionnel ; proposé par défaut : celui du dernier apport, à corriger avec le km actuel), provenance « Bidon » ou « Fût » (voir ci-dessous).</p>
       <h4 style="margin:12px 0 4px">📦 Commandes de fûts AdBlue (200 L) — réservé à Patrick</h4>
       <p style="margin:0 0 4px">Indépendant des pleins par véhicule (n'écrit jamais dans l'historique par véhicule, ne touche jamais un kilométrage) :</p>
       <ol style="margin:0;padding-left:20px">
@@ -13663,7 +13683,7 @@ function renderProgressionMaintenance() {
   if (restants) parts.push(`⬜ ${restants} à faire`);
   compteur.textContent = parts.join(' · ');
   compteur.style.color = nbComplets === vehActifs.length ? 'var(--vert)' : (nbIncomplets ? '#b45309' : 'var(--texte-sec)');
-  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.1650)
+  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.1720)
   document.getElementById('maint-progression-ecartes')?.remove();
 }
 
@@ -18946,7 +18966,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261204.1650';
+const APP_VERSION = '261204.1720';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
