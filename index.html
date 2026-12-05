@@ -1766,7 +1766,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1850</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.1930</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -2418,24 +2418,31 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   </div>
 
   <!-- Commentaires garage (Curfoz / Bouillon / Opont) — indépendants des véhicules -->
-  <div class="form-card" style="margin-bottom:16px">
-    <h3>🏭 Commentaires garage</h3>
-    <p style="font-size:12px;color:var(--texte-sec);margin-bottom:10px">
-      Notes libres concernant les dépôts (dépôt de fournitures, dégât constaté, etc.) —
-      sans lien avec un véhicule ni une date de maintenance précise.
-    </p>
-    <button class="btn primary admin-only" style="display:none" onclick="ouvrirModalCommentaireGarage()">➕ Ajouter un commentaire</button>
-
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:16px;margin-bottom:8px">
-      <h4 style="margin:0;font-size:13px;color:var(--texte-sec);text-transform:uppercase;letter-spacing:0.5px">📜 Historique des commentaires</h4>
-      <select class="garagecom-filtre" onchange="renderCommentairesGarage()" style="font-size:12px;padding:4px 8px">
-        <option value="">Tous les dépôts</option>
-        <option value="Curfoz">Curfoz</option>
-        <option value="Bouillon">Bouillon</option>
-        <option value="Opont">Opont</option>
-      </select>
+  <div class="form-card garagecom-carte" style="margin-bottom:16px">
+    <div class="garagecom-entete" onclick="basculerCommentairesGarage()" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer">
+      <h3 style="margin:0">🏭 Commentaires garage <span class="garagecom-nb" style="font-weight:400;font-size:13px;color:var(--texte-sec)"></span> <span class="garagecom-new"></span></h3>
+      <span style="display:flex;align-items:center;gap:8px">
+        <button class="btn btn-sm primary admin-only" style="display:none" onclick="event.stopPropagation();ouvrirModalCommentaireGarage()">➕ Ajouter</button>
+        <span class="garagecom-fleche" style="font-size:13px;color:var(--texte-sec);white-space:nowrap">▸ Afficher</span>
+      </span>
     </div>
-    <div class="garagecom-cards"></div>
+    <div class="garagecom-dernier" style="font-size:12px;color:var(--texte-sec);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+    <div class="garagecom-corps" style="display:none">
+      <p style="font-size:12px;color:var(--texte-sec);margin-bottom:10px">
+        Notes libres concernant les dépôts (dépôt de fournitures, dégât constaté, etc.) —
+        sans lien avec un véhicule ni une date de maintenance précise.
+      </p>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;margin-bottom:8px">
+        <h4 style="margin:0;font-size:13px;color:var(--texte-sec);text-transform:uppercase;letter-spacing:0.5px">📜 Historique des commentaires</h4>
+        <select class="garagecom-filtre" onchange="renderCommentairesGarage()" style="font-size:12px;padding:4px 8px">
+          <option value="">Tous les dépôts</option>
+          <option value="Curfoz">Curfoz</option>
+          <option value="Bouillon">Bouillon</option>
+          <option value="Opont">Opont</option>
+        </select>
+      </div>
+      <div class="garagecom-cards" style="max-height:320px;overflow-y:auto"></div>
+    </div>
   </div>
 
   <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
@@ -2679,24 +2686,31 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   </div><!-- fin maint-form-saisie -->
 
   <!-- Commentaires garage (Curfoz / Bouillon / Opont) — indépendants des véhicules -->
-  <div class="form-card">
-    <h3>🏭 Commentaires garage</h3>
-    <p style="font-size:12px;color:var(--texte-sec);margin-bottom:10px">
-      Notes libres concernant les dépôts (dépôt de fournitures, dégât constaté, etc.) —
-      sans lien avec un véhicule ni une date de maintenance précise.
-    </p>
-    <button class="btn primary admin-only" style="display:none" onclick="ouvrirModalCommentaireGarage()">➕ Ajouter un commentaire</button>
-
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:16px;margin-bottom:8px">
-      <h4 style="margin:0;font-size:13px;color:var(--texte-sec);text-transform:uppercase;letter-spacing:0.5px">📜 Historique des commentaires</h4>
-      <select class="garagecom-filtre" onchange="renderCommentairesGarage()" style="font-size:12px;padding:4px 8px">
-        <option value="">Tous les dépôts</option>
-        <option value="Curfoz">Curfoz</option>
-        <option value="Bouillon">Bouillon</option>
-        <option value="Opont">Opont</option>
-      </select>
+  <div class="form-card garagecom-carte">
+    <div class="garagecom-entete" onclick="basculerCommentairesGarage()" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;cursor:pointer">
+      <h3 style="margin:0">🏭 Commentaires garage <span class="garagecom-nb" style="font-weight:400;font-size:13px;color:var(--texte-sec)"></span> <span class="garagecom-new"></span></h3>
+      <span style="display:flex;align-items:center;gap:8px">
+        <button class="btn btn-sm primary admin-only" style="display:none" onclick="event.stopPropagation();ouvrirModalCommentaireGarage()">➕ Ajouter</button>
+        <span class="garagecom-fleche" style="font-size:13px;color:var(--texte-sec);white-space:nowrap">▸ Afficher</span>
+      </span>
     </div>
-    <div class="garagecom-cards"></div>
+    <div class="garagecom-dernier" style="font-size:12px;color:var(--texte-sec);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+    <div class="garagecom-corps" style="display:none">
+      <p style="font-size:12px;color:var(--texte-sec);margin-bottom:10px">
+        Notes libres concernant les dépôts (dépôt de fournitures, dégât constaté, etc.) —
+        sans lien avec un véhicule ni une date de maintenance précise.
+      </p>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;margin-bottom:8px">
+        <h4 style="margin:0;font-size:13px;color:var(--texte-sec);text-transform:uppercase;letter-spacing:0.5px">📜 Historique des commentaires</h4>
+        <select class="garagecom-filtre" onchange="renderCommentairesGarage()" style="font-size:12px;padding:4px 8px">
+          <option value="">Tous les dépôts</option>
+          <option value="Curfoz">Curfoz</option>
+          <option value="Bouillon">Bouillon</option>
+          <option value="Opont">Opont</option>
+        </select>
+      </div>
+      <div class="garagecom-cards" style="max-height:320px;overflow-y:auto"></div>
+    </div>
   </div>
 
   <!-- Historique maintenances — visible admin + superadmin -->
@@ -8287,7 +8301,8 @@ const AIDE_CONTENU = {
       <li>Modifier ou supprimer une entrée se fait depuis « Historique » ou « Historique maintenances » ; la carte de progression se met à jour en conséquence.</li>
       <li>📷 <b>Photos de maintenance</b> : elles sont envoyées dans le cloud avec le relevé et visibles sur tous les appareils, dans la limite d'environ 700 Ko par relevé (si c'est trop lourd, un message indique combien de photos sont parties ; toutes restent sur l'appareil qui les a prises). Pour les anciens relevés dont les photos ne sont que sur un appareil, ouvrir Rapports → « ☁️ Envoyer les photos de cet appareil » (une fois, depuis cet appareil). Supprimer un relevé supprime aussi ses photos du cloud.</li>
       <li>Le kilométrage affiché sur la fiche véhicule provient toujours de la maintenance la plus récente ; l'« Entretien garage » (onglet Rendez-Vous) est un suivi séparé et indépendant.</li>
-    <li>🏭 <b>Commentaires garage</b> (en bas de page) : ✏️ Modifier en cas d'oubli, 🗑 Supprimer avec confirmation détaillée, et case « 🔒 Réservé à Angélique et Patrick » pour masquer un commentaire aux chauffeurs.</li>
+    <li>🏭 <b>Commentaires garage</b> (carte repliée par défaut : touchez-la pour l'afficher ou la masquer, le choix est mémorisé ; elle indique le nombre de commentaires, un badge 🆕 s'il y en a de moins de 7 jours et le dernier commentaire ; « ➕ Ajouter » reste accessible carte repliée) : ✏️ Modifier en cas d'oubli, 🗑 Supprimer avec confirmation détaillée, et case « 🔒 Réservé à Angélique et Patrick » pour masquer un commentaire aux chauffeurs.</li>
+    <li>🖨 <b>Rapport imprimé</b> (« Maintenances enregistrées » → Imprimer) : après les relevés de chaque tournée, les commentaires garage de la même tournée sont ajoutés (lieu, date et texte).</li>
     </ul>`,
   garages: `<p style="margin:0 0 8px"><b>Pour prendre un nouveau RV :</b></p>
     <ol style="margin:0 0 10px;padding-left:20px">
@@ -9631,6 +9646,39 @@ const GARAGES_COMMENTAIRE = ['Curfoz', 'Bouillon', 'Opont'];
    (visible sur 🔧 Maintenance pour le superadmin, et sur 📋 Historique
    maintenances pour les chauffeurs/Angélique). Chaque page a son propre
    filtre par dépôt, appliqué indépendamment. */
+/* Carte « Commentaires garage » repliable (repliée par défaut, choix mémorisé sur l'appareil) */
+function commentairesGarageOuverts() {
+  try { return localStorage.getItem('mcr_garagecom_ouvert') === '1'; } catch (e) { return false; }
+}
+function appliquerEtatCommentairesGarage() {
+  const ouvert = commentairesGarageOuverts();
+  document.querySelectorAll('.garagecom-carte').forEach(c => {
+    const corps = c.querySelector('.garagecom-corps'), fl = c.querySelector('.garagecom-fleche'), der = c.querySelector('.garagecom-dernier');
+    if (corps) corps.style.display = ouvert ? '' : 'none';
+    if (fl) fl.textContent = ouvert ? '▾ Masquer' : '▸ Afficher';
+    if (der) der.style.display = ouvert ? 'none' : '';
+  });
+}
+function basculerCommentairesGarage() {
+  try { localStorage.setItem('mcr_garagecom_ouvert', commentairesGarageOuverts() ? '0' : '1'); } catch (e) {}
+  appliquerEtatCommentairesGarage();
+}
+/* Résumé affiché carte repliée : nombre, badge 🆕 (commentaire de moins de 7 jours), dernier commentaire */
+function majResumeCommentairesGarage(items) {
+  const limite = toLocalYMD(new Date(Date.now() - 7 * 86400000));
+  const recents = items.filter(c => c.date && c.date > limite).length;
+  const dern = items[0];
+  document.querySelectorAll('.garagecom-carte').forEach(c => {
+    const nb = c.querySelector('.garagecom-nb'), nw = c.querySelector('.garagecom-new'), de = c.querySelector('.garagecom-dernier');
+    if (nb) nb.textContent = '(' + items.length + ')';
+    if (nw) nw.innerHTML = recents ? '<span class="badge warn" style="font-size:11px" title="Commentaire(s) de moins de 7 jours">🆕 ' + recents + '</span>' : '';
+    if (de) de.innerHTML = dern
+      ? 'Dernier : <b>' + echapperHtml(dern.garage || '') + '</b>, ' + formatDateCourt(dern.date) + ' — ' + echapperHtml(String(dern.texte || '').replace(/\s+/g, ' '))
+      : 'Aucun commentaire.';
+  });
+  appliquerEtatCommentairesGarage();
+}
+
 async function renderCommentairesGarage() {
   const containers = document.querySelectorAll('.garagecom-cards');
   if (!containers.length) return;
@@ -9644,6 +9692,7 @@ async function renderCommentairesGarage() {
     window._commentairesGarageCache = {};
     tousItems.forEach(c => { window._commentairesGarageCache[String(c.id)] = c; });
     if (!isAdmin) tousItems = tousItems.filter(c => !c.prive);
+    majResumeCommentairesGarage(tousItems);
 
     containers.forEach(container => {
       // Filtre propre à CETTE page (sibling dans la même carte)
@@ -10178,10 +10227,21 @@ function _genererPDFAdmin() {
 }
 
 
-function _construirePDF(maints, vLabel, labelPeriode) {
+async function _construirePDF(maints, vLabel, labelPeriode) {
+  // Fenêtre ouverte tout de suite (geste de l'utilisateur) : la lecture des commentaires garage est asynchrone
+  const w = window.open('', '_blank', 'width=900,height=700');
+  if (!w) { toast('Autorisez les popups pour generer le PDF'); return; }
+  // Commentaires garage de la même tournée que les relevés imprimés (texte, lieu/dépôt, date)
+  let comsGarage = [];
+  try {
+    if (window._commentairesGarageCache && Object.keys(window._commentairesGarageCache).length) comsGarage = Object.values(window._commentairesGarageCache);
+    else if (window.db) comsGarage = (await window.db.collection('commentairesGarage').get()).docs.map(d => d.data());
+  } catch (e) { console.warn('commentaires garage (rapport)', e); }
+  comsGarage = comsGarage.filter(c => c && c.date && c.texte);
   const LABELS = { lg:'Lave-glace', hm:'Huile moteur', hf:'Huile frein', lr:'Liquide refroid.', ecl:'Eclairage', pneus:'Pneus', ext:'Extérieur' };
 
-  const lignes = maints.map(m => {
+  const tourDe = m => tourDeDate(m._dateNorm || normaliserDateMaint(m.date));
+  const lignes = maints.map((m, idx) => {
     const v    = vehicules.find(x => x.id === m.vehId);
     const vNom = v ? v.marque + ' \u2014 ' + m.vehId : m.vehId;
     const date = m.date ? new Date(m.date+'T12:00').toLocaleDateString('fr-BE') : '\u2014';
@@ -10198,9 +10258,23 @@ function _construirePDF(maints, vLabel, labelPeriode) {
 
     const rem = m.rem ? '<tr><td colspan="7" style="padding:4px 8px;border:1px solid #ddd;font-size:11px;color:#c0392b;background:#fff8f8">Remarque : ' + echapperHtml(m.rem) + '</td></tr>' : '';
 
+    // Après le dernier relevé d'une tournée : ses commentaires garage (texte, lieu, date)
+    let comsRow = '';
+    const tourM = tourDe(m), suivant = maints[idx + 1];
+    if (!suivant || tourDe(suivant) !== tourM) {
+      const cs = comsGarage.filter(c => tourDeDate(c.date) === tourM).sort((a, b) => a.date.localeCompare(b.date));
+      if (cs.length) {
+        comsRow = '<tr><td colspan="7" style="padding:6px 8px;border:1px solid #ddd;font-size:11px;background:#fffbea">'
+          + '<b>\ud83c\udfed Commentaires garage</b>'
+          + cs.map(c => '<div style="margin-top:3px"><b>' + echapperHtml(c.garage || '') + '</b> \u2014 ' + formatDateCourt(c.date) + ' : '
+            + '<span style="white-space:pre-wrap">' + echapperHtml(c.texte) + '</span></div>').join('')
+          + '</td></tr><tr><td colspan="7" style="border:none;height:6px"></td></tr>';
+      }
+    }
+
     return '<tr style="background:#e8f4fc"><td colspan="7" style="padding:6px 8px;font-weight:700;font-size:12px;border:1px solid #ddd">'
       + vNom + '<span style="float:right;font-weight:400;color:#555">' + date + ' \u2014 ' + km + '</span></td></tr>'
-      + '<tr>' + cellules + '</tr>' + rem;
+      + '<tr>' + cellules + '</tr>' + rem + comsRow;
   }).join('');
 
   // Alertes (admin)
@@ -10220,7 +10294,7 @@ function _construirePDF(maints, vLabel, labelPeriode) {
     + '<title>Maintenance MCR \u2014 ' + labelPeriode + '</title>'
     + '<style>@page{margin:15mm} body{font-family:Arial,sans-serif;font-size:13px;color:#222} '
     + 'table{border-collapse:collapse;width:100%} h1{color:#c0392b;margin:0 0 4px} '
-    + '.entete{background:#c0392b;color:#fff;padding:10px 16px;margin:-0px} '
+    + '.entete{background:#c0392b;color:#fff;padding:10px 16px;margin:-0px} .entete h1{color:#fff} '
     + '@media print{button{display:none}}</style></head><body>'
     + '<div class="entete"><h1>Maison Croix-Rouge d\'Opont</h1>'
     + '<div style="font-size:12px">Maintenance \u2014 ' + labelPeriode + ' \u2014 ' + vLabel + '</div></div>'
@@ -10230,8 +10304,6 @@ function _construirePDF(maints, vLabel, labelPeriode) {
     + '<p style="text-align:center;font-size:10px;color:#999;margin-top:20px">MCR Opont Flotte</p>'
     + '</body></html>';
 
-  const w = window.open('', '_blank', 'width=900,height=700');
-  if (!w) { toast('Autorisez les popups pour generer le PDF'); return; }
   w.document.write(html);
   w.document.close();
   setTimeout(() => { try { w.print(); } catch(e) {} }, 800);
@@ -13844,7 +13916,7 @@ function renderProgressionMaintenance() {
   if (restants) parts.push(`⬜ ${restants} à faire`);
   compteur.textContent = parts.join(' · ');
   compteur.style.color = nbComplets === vehActifs.length ? 'var(--vert)' : (nbIncomplets ? '#b45309' : 'var(--texte-sec)');
-  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.1850)
+  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.1930)
   document.getElementById('maint-progression-ecartes')?.remove();
 }
 
@@ -19127,7 +19199,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261204.1850';
+const APP_VERSION = '261204.1930';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
