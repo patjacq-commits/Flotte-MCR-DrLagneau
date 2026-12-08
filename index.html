@@ -407,6 +407,7 @@
     window._fbUnsubs = [];
     try { window._fb?.fbResetBaseline?.(); } catch(e) {}
     try { window.arreterSurveillanceIdees?.(); window.majBadgeIdees?.(0); } catch(e) {}
+    try { window.arreterPresenceNavbar?.(); } catch(e) {}
   };
   window.addEventListener('firebase-ready', () => {
     window._arreterEcouteursTempsReel();
@@ -1749,6 +1750,14 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
     <div id="navbar-maint-jours" style="font-size:11px;font-weight:700;opacity:0.95"></div>
   </div>
 
+  <!-- Présence en ligne (Patrick uniquement) : visible sur toutes les pages -->
+  <div id="navbar-presence" onclick="basculerListePresenceNavbar(event)" title="Qui est connecté ? (touchez pour le détail)"
+    style="display:none;cursor:pointer;padding:5px 10px;border-radius:10px;white-space:nowrap;flex-shrink:0;text-align:center;line-height:1.3;background:rgba(255,255,255,0.15);color:#fff;max-width:120px">
+    <div style="font-size:9px;opacity:0.75;text-transform:uppercase;letter-spacing:0.5px">👥 En ligne</div>
+    <div id="navbar-presence-num" style="font-weight:900;font-size:15px">0</div>
+    <div id="navbar-presence-noms" style="font-size:10px;font-weight:700;opacity:0.95;overflow:hidden;text-overflow:ellipsis"></div>
+  </div>
+
   <!-- Bouton recherche globale -->
   <button onclick="ouvrirRecherche()" title="Recherche rapide"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">🔍</button>
@@ -1766,7 +1775,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.2010</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.2030</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -8243,7 +8252,7 @@ const AIDE_CONTENU = {
         <li>📋 <b>Maintenances enregistrées</b> (onglet Maintenance) : sur smartphone, chaque maintenance s'affiche sous forme de <b>carte</b> (une ligne par contrôle, les champs vides sont masqués) pour que rien ne soit coupé ; sur PC, le tableau garde ses colonnes. L'en-tête du tableau n'est plus « collé » en haut de l'écran : il pouvait recouvrir les premières lignes. La « Progression du tour » compte une maintenance pour la tournée à laquelle elle appartient (celle de septembre datée du 03/10 reste septembre).</li>
         <li>🔄 <b>Mise à jour de l'app</b> : quand une nouvelle version est publiée, une fenêtre « Une nouvelle version est disponible » propose « Mettre à jour maintenant » ou « Plus tard » (un bandeau reste alors affiché en bas). Le contrôle se fait à l'ouverture, au retour dans l'app et toutes les 5 minutes. Pour vérifier à la demande, appuyez sur le <b>numéro de version</b> en haut de l'écran.</li>
         <li>📋 <b>Historique des RV</b> (onglet « Rendez-Vous », en bas de page) : par défaut tous les RV (planifiés en premier) ; choisissez la période avec les menus <b>Année / Mois</b> et les flèches ‹ › pour avancer ou reculer. Cochez les <b>véhicules</b> à afficher (« Tout cocher / Tout décocher »), filtrez par statut (planifiés, effectués, annulés, urgents, maintenances) et choisissez la présentation : liste simple, regroupement <b>par mois</b> ou <b>par véhicule</b> (avec le nombre de RV de chaque groupe). Le bouton <b>🖨 Imprimer</b> imprime exactement la liste affichée (sans les boutons d'action), avec la période et les véhicules choisis en en-tête.</li>
-        <li>🧹 <b>RV en double</b> : si deux RV identiques (même véhicule, type, date, heure, garage) existent, un bandeau jaune apparaît au-dessus de la liste des RV ; « Fusionner les doublons » n'en garde qu'un (le plus complet) après confirmation.</li>
+        <li>🧹 <b>RV en double</b> : si deux RV identiques (même véhicule, type, date, heure, garage et statut) existent, un bandeau jaune apparaît au-dessus de la liste. <b>Cliquez sur le bandeau</b> (ou « 🔍 Voir les doublons ») : chaque groupe est détaillé (l'exemplaire le plus complet, ou celui qui porte une permutation de pneus, est « gardé ») et vous pouvez, par groupe, « 🧹 Fusionner » (garde un seul RV en reprenant les infos manquantes des autres), ou ✏️ modifier / 🗑 supprimer un exemplaire à la main. « Tout fusionner » règle tous les groupes d'un coup.</li>
         <li>🔧 Sur un RV « Entretien garage » déjà <b>effectué</b>, le bouton 🔧 rouvre la fenêtre km / date pour mettre à jour la fiche du véhicule (dernier entretien et prochain entretien) après coup.</li>
         <li>🟠 / bandeau rouge « Vos dernières modifications ne sont PAS enregistrées dans le cloud » : l'envoi vers le cloud n'a pas été confirmé (réseau lent ou coupé, ou refus). Ne fermez pas l'app : appuyez sur « 🔄 Réessayer » (nouvel essai aussi automatique au retour du réseau). Il disparaît dès que le cloud confirme ; vérifiez ensuite sur un autre appareil.</li>
         <li>🔴/🟢 Marquer un véhicule (in)disponible : choisir un motif, ou « Autre » pour le préciser en texte libre (ex. « pneu éventré, en attente de livraison »), et indiquer si possible une durée estimée. La fiche affiche le motif et la durée estimée, avec « ⏰ N jours ! » au-delà de 5 jours d'immobilisation (sans date). Le champ « À partir du » (facultatif) permet de programmer l'immobilisation : jusqu'à cette date le véhicule reste disponible (hors « Priorités du jour ») et la fiche affiche seulement « 🗓 Immobilisation prévue le … » (✕ pour annuler) ; le jour dit, il passe automatiquement en indisponible. Le champ « Jusqu'au (inclus) » (facultatif) fixe le dernier jour d'immobilisation : le lendemain, le véhicule redevient automatiquement disponible (l'historique des indisponibilités est conservé). Exemple : du 20/10 au 22/10 → indisponible les 20, 21 et 22, disponible dès le 23. Exception de sécurité : si le CT est dépassé ou la carte rouge non levée, le véhicule reste immobilisé (« fin prévue dépassée ! ») jusqu'à votre confirmation manuelle 🟢. Sans date de fin, il reste indisponible jusqu'à ce que vous le remettiez disponible vous-même.</li>
@@ -8425,7 +8434,7 @@ const AIDE_CONTENU = {
         <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe, notifications, boîte à idées).</p>`,
-    superadmin: `<p>Mêmes fonctions que pour Angélique, plus la gestion des comptes et des rôles. Les mises à jour de l'appli se détectent automatiquement (contrôle toutes les 5 minutes et au retour dans l'app) : aucune action n'est à faire après une mise à jour GitHub. Le badge de version en haut permet de forcer la recherche.</p>`,
+    superadmin: `<p>Mêmes fonctions que pour Angélique, plus la gestion des comptes et des rôles. Les mises à jour de l'appli se détectent automatiquement (contrôle toutes les 5 minutes et au retour dans l'app) : aucune action n'est à faire après une mise à jour GitHub. Le badge de version en haut permet de forcer la recherche.</p><p>👥 <b>Présence</b> : dans le bandeau rouge, à côté de la prochaine date de maintenance, la pastille « En ligne » indique, sur toutes les pages, combien de personnes sont connectées (vous exclu) et leurs noms ; touchez-la pour le détail. Elle est verte quand quelqu'un est en ligne.</p>`,
   },
 };
 
@@ -9229,6 +9238,7 @@ function appliquerDroits() {
 
   updateTabChauf();
   updateNavbarMaint();
+  demarrerPresenceNavbar();
   if (userIsSuperAdmin()) updateBadgeComptes();
   if (userIsAdmin()) chargerTelephones();
   verifierMaj();
@@ -9450,6 +9460,59 @@ async function refuserChaufeur(uid, nom) {
 
 let _sessionsListener = null;
 let _presenceListener = null; // listener du badge présence sur le tableau de bord (renderAccueil)
+
+/* ── Présence en ligne dans le bandeau rouge (superadmin) ──
+   Même règle que la carte « Comptes » du tableau de bord : session en ligne et active depuis moins de 5 min,
+   sans compter soi-même. Visible sur toutes les pages. */
+let _presenceNavbarListener = null;
+let _presenceNavbarListe = [];
+function arreterPresenceNavbar() {
+  if (_presenceNavbarListener) { try { _presenceNavbarListener(); } catch (e) {} _presenceNavbarListener = null; }
+  document.getElementById('liste-presence-navbar')?.remove();
+  const el = document.getElementById('navbar-presence'); if (el) el.style.display = 'none';
+}
+window.arreterPresenceNavbar = arreterPresenceNavbar;
+function majPresenceNavbar(sessions) {
+  const SEUIL_MS = 5 * 60 * 1000, now = Date.now();
+  const LBL = { superadmin: 'Patrick', admin: 'Angélique', chauffeur: 'Chauffeur' };
+  _presenceNavbarListe = sessions.filter(s => s && s.online && s.derniere_activite
+    && (now - new Date(s.derniere_activite).getTime()) < SEUIL_MS && s.uid !== currentUser?.uid)
+    .map(s => ({ nom: s.nom || (s.email || '').split('@')[0] || '?', role: LBL[s.role] || '' }));
+  const el = document.getElementById('navbar-presence'), num = document.getElementById('navbar-presence-num'), noms = document.getElementById('navbar-presence-noms');
+  if (!el || !num || !noms) return;
+  const n = _presenceNavbarListe.length;
+  el.style.display = '';
+  num.textContent = n;
+  num.style.color = n ? '#8ff0a4' : '';
+  noms.textContent = n ? _presenceNavbarListe.map(x => x.nom).join(', ') : 'personne';
+  el.style.background = n ? 'rgba(46,160,67,0.45)' : 'rgba(255,255,255,0.15)';
+  el.title = n ? 'En ligne : ' + _presenceNavbarListe.map(x => x.nom + (x.role ? ' (' + x.role + ')' : '')).join(', ') : 'Personne d\'autre en ligne';
+  if (document.getElementById('liste-presence-navbar')) afficherListePresenceNavbar();
+}
+function demarrerPresenceNavbar() {
+  if (!userIsSuperAdmin() || !window.db) { arreterPresenceNavbar(); return; }
+  if (_presenceNavbarListener) return;
+  _presenceNavbarListener = db.collection('sessions').onSnapshot(snap => majPresenceNavbar(snap.docs.map(d => d.data())), () => {});
+}
+function afficherListePresenceNavbar() {
+  document.getElementById('liste-presence-navbar')?.remove();
+  const el = document.getElementById('navbar-presence'); if (!el) return;
+  const r = el.getBoundingClientRect();
+  const pop = document.createElement('div');
+  pop.id = 'liste-presence-navbar';
+  pop.style.cssText = 'position:fixed;top:' + Math.round(r.bottom + 6) + 'px;right:8px;z-index:9998;background:#fff;color:var(--texte);border-radius:12px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);min-width:180px;font-size:13px';
+  pop.innerHTML = '<div style="font-weight:700;margin-bottom:6px">👥 En ligne (hors vous)</div>'
+    + (_presenceNavbarListe.length
+      ? _presenceNavbarListe.map(x => '<div style="display:flex;align-items:center;gap:6px;margin-top:3px"><span style="width:8px;height:8px;border-radius:50%;background:var(--vert)"></span><b>' + echapperHtml(x.nom) + '</b> <span style="color:var(--texte-sec);font-size:11px">' + echapperHtml(x.role) + '</span></div>').join('')
+      : '<div style="color:var(--texte-sec)">Personne d\'autre en ligne.</div>');
+  document.body.appendChild(pop);
+}
+function basculerListePresenceNavbar(ev) {
+  if (ev) ev.stopPropagation();
+  if (document.getElementById('liste-presence-navbar')) { document.getElementById('liste-presence-navbar').remove(); return; }
+  afficherListePresenceNavbar();
+}
+document.addEventListener('click', e => { if (!e.target.closest?.('#liste-presence-navbar')) document.getElementById('liste-presence-navbar')?.remove(); });
 
 function renderSessionsActives() {
   const container = document.getElementById('sessions-liste');
@@ -13998,7 +14061,7 @@ function renderProgressionMaintenance() {
   if (restants) parts.push(`⬜ ${restants} à faire`);
   compteur.textContent = parts.join(' · ');
   compteur.style.color = nbComplets === vehActifs.length ? 'var(--vert)' : (nbIncomplets ? '#b45309' : 'var(--texte-sec)');
-  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.2010)
+  // Nettoyage de l'ancienne zone « Écartés du rappel » (v261204.2030)
   document.getElementById('maint-progression-ecartes')?.remove();
 }
 
@@ -16612,8 +16675,59 @@ function afficherDoublonsRV() {
   if (!g.length) { el.innerHTML = ''; return; }
   const nb = g.reduce((t, x) => t + x.length - 1, 0);
   el.innerHTML = '<div style="background:#fff3cd;border:1px solid #f0ad4e;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
-    + '<div style="flex:1;min-width:200px">⚠️ <b>' + nb + ' RV en double</b> détecté' + (nb > 1 ? 's' : '') + ' (même véhicule, type, date, heure et garage).</div>'
-    + '<button class="btn btn-sm" onclick="fusionnerDoublonsRV()">🧹 Fusionner les doublons…</button></div>';
+    + '<div style="flex:1;min-width:200px;cursor:pointer" onclick="ouvrirDoublonsRV()" title="Voir les doublons détectés">⚠️ <b>' + nb + ' RV en double</b> détecté' + (nb > 1 ? 's' : '') + ' (même véhicule, type, date, heure et garage). <u>Voir le détail</u></div>'
+    + '<button class="btn btn-sm" onclick="ouvrirDoublonsRV()">🔍 Voir les doublons</button>'
+    + '<button class="btn btn-sm" onclick="fusionnerDoublonsRV()">🧹 Tout fusionner…</button></div>';
+}
+/* Fenêtre de détail : chaque groupe de doublons avec ses exemplaires (le plus complet est « gardé »),
+   et pour chaque groupe : fusionner, ou supprimer / modifier un exemplaire à la main. */
+function ouvrirDoublonsRV() {
+  if (!userIsAdmin()) return;
+  document.getElementById('modal-doublons-rv')?.remove();
+  const groupes = groupesDoublonsRV();
+  const m = document.createElement('div');
+  m.id = 'modal-doublons-rv';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
+  const nbCases = r => Object.keys(r).filter(k => { const v = r[k]; return v !== '' && v !== null && v !== undefined && !(Array.isArray(v) && !v.length); }).length;
+  const statut = r => r.statut === 'planifie' ? '📅 Planifié' : r.statut === 'effectue' ? '✅ Effectué' : r.reporteAu ? '🔄 Reporté' : '❌ Annulé';
+  const corps = groupes.length ? groupes.map((g, gi) => {
+    const tri = g.slice().sort((a, b) => scoreRV(b) - scoreRV(a));
+    const cle = cleDoublonRV(g[0]);
+    return '<div style="border:1px solid var(--gris-bord);border-radius:10px;padding:10px;margin-bottom:10px;background:#fffdf5">'
+      + '<div style="font-weight:700;margin-bottom:6px">' + echapperHtml(descriptionRVConfirmation(g[0]).replace(/\n/g, ' — ')) + ' <span style="color:var(--texte-sec);font-weight:400">(' + g.length + ' exemplaires)</span></div>'
+      + tri.map((r, i) => '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px dashed var(--gris-bord);font-size:12px">'
+        + '<span style="flex:1;min-width:160px">' + (i === 0 ? '<b style="color:var(--vert)">✅ le plus complet (gardé)</b>' : '<b style="color:var(--orange)">doublon</b>') + ' — ' + statut(r)
+        + ' · ' + nbCases(r) + ' champs remplis' + (r.notes ? '<br><span style="color:var(--texte-sec)">📝 ' + echapperHtml(String(r.notes).slice(0, 120)) + '</span>' : '')
+        + (permutations.some(p => String(p.rvLieeId) === String(r.id)) ? '<br><span style="color:var(--bleu)">🛞 permutation liée</span>' : '') + '</span>'
+        + '<button class="btn btn-sm" onclick="document.getElementById(\'modal-doublons-rv\').remove();editHistItem(\'rv\',' + idSur(r.id) + ')">✏️ Modifier</button>'
+        + '<button class="btn btn-sm" style="color:var(--rouge)" onclick="supprimerExemplaireDoublonRV(' + idSur(r.id) + ')">🗑 Supprimer</button></div>').join('')
+      + '<div style="margin-top:8px"><button class="btn btn-sm primary" onclick="fusionnerGroupeDoublonsRV(' + jsArg(cle) + ')">🧹 Fusionner ce groupe (garder 1, reprendre les infos manquantes)</button></div></div>';
+  }).join('') : '<div style="padding:20px;text-align:center;color:var(--vert);font-weight:700">✅ Plus aucun doublon.</div>';
+  m.innerHTML = '<div style="background:#fff;border-radius:14px;padding:18px;max-width:640px;width:100%;max-height:88vh;overflow:auto;box-shadow:0 8px 32px rgba(0,0,0,.3)">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><div style="font-size:16px;font-weight:700">⚠️ RV en double</div>'
+    + '<button class="btn btn-sm" onclick="document.getElementById(\'modal-doublons-rv\').remove()">Fermer</button></div>'
+    + '<div style="font-size:12px;color:var(--texte-sec);margin-bottom:10px">Des RV identiques (même véhicule, type, date, heure, garage et statut). Fusionnez le groupe, ou supprimez/modifiez un exemplaire à la main.</div>'
+    + corps
+    + (groupes.length > 1 ? '<div style="text-align:right"><button class="btn primary" onclick="fusionnerDoublonsRV()">🧹 Tout fusionner (' + groupes.length + ' groupes)…</button></div>' : '')
+    + '</div>';
+  document.body.appendChild(m);
+}
+function rafraichirDoublonsRV() {
+  if (!document.getElementById('modal-doublons-rv')) return;
+  if (groupesDoublonsRV().length) ouvrirDoublonsRV(); else { document.getElementById('modal-doublons-rv').remove(); }
+}
+function supprimerExemplaireDoublonRV(id) {
+  const avant = rendezvous.length;
+  deleteRV(id);
+  if (rendezvous.length < avant) { afficherDoublonsRV(); rafraichirDoublonsRV(); }
+}
+function fusionnerGroupeDoublonsRV(cle) {
+  if (!userIsAdmin()) return;
+  const g = groupesDoublonsRV().find(x => cleDoublonRV(x[0]) === cle);
+  if (!g) { toast('Ce groupe n\'existe plus'); rafraichirDoublonsRV(); return; }
+  if (!confirm('Fusionner ce groupe ?\n\n' + descriptionRVConfirmation(g[0]).replace(/\n/g, ' — ') + '  (' + g.length + ' exemplaires → 1)\n\nLe plus complet est gardé ; les infos manquantes sont reprises des autres, la permutation liée est conservée.')) return;
+  fusionnerGroupesRV([g]);
+  rafraichirDoublonsRV();
 }
 function fusionnerDoublonsRV() {
   if (!userIsAdmin()) return;
@@ -16621,6 +16735,10 @@ function fusionnerDoublonsRV() {
   if (!groupes.length) { toast('Aucun doublon'); return; }
   const lignes = groupes.map(g => '• ' + descriptionRVConfirmation(g[0]).replace(/\n/g, ' — ') + '  (' + g.length + ' exemplaires → 1)').join('\n');
   if (!confirm('Fusionner les RV en double ?\n\n' + lignes + '\n\nUn seul exemplaire est gardé (le plus complet) : les informations manquantes sont reprises des autres, les permutations liées sont conservées. Les autres exemplaires sont supprimés.')) return;
+  fusionnerGroupesRV(groupes);
+}
+/* Noyau de fusion (sans confirmation) : garde le plus complet de chaque groupe, reprend les infos manquantes, relie les permutations */
+function fusionnerGroupesRV(groupes) {
   let n = 0;
   groupes.forEach(g => {
     const tri = g.slice().sort((a, b) => scoreRV(b) - scoreRV(a));
@@ -16640,7 +16758,7 @@ function fusionnerDoublonsRV() {
   window.rendezvous = rendezvous;
   saveAll();
   try { renderPneuRecap(); renderPneuHistorique(); } catch (e) {}
-  renderTableRV(); renderAccueil();
+  renderTableRV(); renderAccueil(); afficherDoublonsRV();
   toast('🧹 ' + n + ' doublon' + (n > 1 ? 's' : '') + ' fusionné' + (n > 1 ? 's' : ''));
 }
 
@@ -19281,7 +19399,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261204.2010';
+const APP_VERSION = '261204.2030';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
