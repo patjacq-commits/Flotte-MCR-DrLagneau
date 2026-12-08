@@ -1793,7 +1793,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1724</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1734</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -7180,7 +7180,7 @@ async function envoyerSuggestion() {
 
 /* Affiche les messages envoyés par CE chauffeur, avec le statut et la
    réponse de Patrick si elle existe */
-async function renderMesSuggestions() {
+async function renderMesSuggestions(live, sansEtiquette) {
   const container = document.getElementById('mes-suggestions-container');
   if (!container || !currentUser?.uid) return;
   if (!container.innerHTML.trim()) container.innerHTML = '<p style="color:var(--texte-sec);font-size:12px">Chargement…</p>';
@@ -7192,8 +7192,14 @@ async function renderMesSuggestions() {
     // réponses pas encore lues : étiquette « 🆕 Nouvelle réponse » gardée jusqu'à la sortie du Profil
     const _vuAvant = _lireIdeesVues();
     window._ideesNouvelles = window._ideesNouvelles || new Set();
-    mesMsg.forEach(m => { if ((m.reponses || []).length > (_vuAvant[String(m.id)] || 0)) window._ideesNouvelles.add(String(m.id)); });
-    marquerReponsesIdeesVues(mesMsg);   // le chauffeur les voit : le point rouge disparaît
+    if (!sansEtiquette) mesMsg.forEach(m => { if ((m.reponses || []).length > (_vuAvant[String(m.id)] || 0)) window._ideesNouvelles.add(String(m.id)); });
+    if (live) {
+      // réponse arrivée PENDANT que le Profil est ouvert : on garde l'alerte (bandeau rouge) jusqu'à « ✓ J'ai lu »,
+      // sinon elle serait considérée comme lue avant même que le chauffeur ne l'ait remarquée
+      majPointReponsesIdees(mesMsg.filter(m => (m.reponses || []).length > (_vuAvant[String(m.id)] || 0)).length);
+    } else {
+      marquerReponsesIdeesVues(mesMsg);   // le chauffeur les voit : le point rouge disparaît
+    }
 
     if (!mesMsg.length) { container.innerHTML = ''; return; }
 
@@ -7210,7 +7216,8 @@ async function renderMesSuggestions() {
         const reponseHtml = m.reponses?.length
           ? m.reponses.map(r => '<div style="margin-top:6px;padding:8px 10px;background:var(--bleu-clair);'
               + 'border-radius:6px;font-size:13px"><b>↩ Patrick :</b> ' + echapperHtml(r.texte) + '</div>').join('')
-              + (window._ideesNouvelles.has(String(m.id)) ? '<div style="margin-top:4px;font-size:11px;font-weight:700;color:#c92a2a">🆕 Nouvelle réponse</div>' : '')
+              + (window._ideesNouvelles.has(String(m.id)) ? '<div style="margin-top:6px;font-size:12px;font-weight:700;color:#c92a2a">🆕 Nouvelle réponse '
+                + (live ? '<button class="btn btn-sm" style="margin-left:6px;font-size:11px;padding:2px 8px" onclick="marquerReponsesLues()">✓ J\'ai lu</button>' : '') + '</div>' : '')
           : '';
         const btnSuppr = '<button class="btn btn-sm" style="margin-top:8px;font-size:11px;padding:3px 8px;color:var(--rouge);border-color:var(--rouge-clair)"'
           + ' onclick="supprimerMonMessageIdee(' + idSur(m.id) + ')">🗑 Supprimer</button>';
@@ -7226,6 +7233,9 @@ async function renderMesSuggestions() {
     container.innerHTML = '<p style="color:var(--rouge);font-size:12px">❌ Impossible de charger vos messages précédents (' + echapperHtml(e.message || e) + ').</p>';
   }
 }
+
+/* « ✓ J'ai lu » : retire l'alerte du bandeau rouge */
+function marquerReponsesLues() { window._ideesNouvelles = new Set(); renderMesSuggestions(false, true); }
 
 /* Supprime un message de la boîte à idées envoyé par CE chauffeur (jamais celui d'un autre) */
 async function supprimerMonMessageIdee(id) {
@@ -7300,9 +7310,14 @@ function demarrerSurveillanceReponsesIdees() {
   // Temps réel : une réponse (ou une suppression) apparaît tout de suite, sans rafraîchir l'app
   try {
     let premier = true;
-    window._reponsesIdeesUnsub = db.collection('suggestionsChauf').where('uid', '==', currentUser.uid).onSnapshot(() => {
+    window._reponsesIdeesUnsub = db.collection('suggestionsChauf').where('uid', '==', currentUser.uid).onSnapshot(async () => {
       if (premier) { premier = false; return; }
-      if (document.getElementById('page-profil')?.classList.contains('active')) { renderMesSuggestions(); toast('💡 Patrick a répondu à votre idée', 8000); }   // liste ouverte : mise à jour directe
+      if (document.getElementById('page-profil')?.classList.contains('active')) {
+        // liste ouverte : mise à jour directe ; message + vibration seulement s'il y a une NOUVELLE réponse (pas pour un envoi ou une suppression)
+        const avant = window._nbReponsesIdees || 0;
+        await renderMesSuggestions(true);
+        if ((window._nbReponsesIdees || 0) > avant) { toast('💡 Patrick a répondu à votre idée', 8000); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} }
+      }
       else verifierReponsesIdees();                                                                      // sinon : point rouge + message
     }, () => {});
   } catch (e) {}
@@ -8568,7 +8583,7 @@ const AIDE_CONTENU = {
     chauffeur: `<ul style="margin:0;padding-left:20px">
         <li>Mode gros caractères, numéro de portable (pour être rappelé en cas de besoin), changement de mot de passe (8 caractères minimum ; mot de passe oublié : « Mot de passe oublié ? » sur l'écran de connexion — l'e-mail de réinitialisation est en français).</li>
         <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4, et un bouton « ⛶ Plein écran » l'affiche sur tout l'écran (« 🗗 Réduire » pour revenir).</li>
-        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, tout s'affiche <b>aussitôt</b>, sans rien rafraîchir : un message « Patrick a répondu à votre idée », le bouton du bandeau rouge devient <b>jaune clignotant « 💬 Patrick a répondu »</b> (visible sur tous les onglets), un point rouge sur l'onglet Profil et une <b>bannière verte</b> sur l'accueil. Ils restent affichés tant que vous n'avez pas lu la réponse ; dans « Mes messages précédents », la réponse porte l'étiquette « 🆕 Nouvelle réponse ». Si le Profil est déjà ouvert, la réponse s'y ajoute directement ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🗑 Supprimer » sous chacun de vos messages le supprime.</li>
+        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, tout s'affiche <b>aussitôt</b>, sans rien rafraîchir : un message « Patrick a répondu à votre idée », le bouton du bandeau rouge devient <b>jaune clignotant « 💬 Patrick a répondu »</b> (visible sur tous les onglets), un point rouge sur l'onglet Profil et une <b>bannière verte</b> sur l'accueil. Ils restent affichés tant que vous n'avez pas lu la réponse ; dans « Mes messages précédents », la réponse porte l'étiquette « 🆕 Nouvelle réponse ». Si le Profil est déjà ouvert, la réponse s'y ajoute directement, avec « 🆕 Nouvelle réponse » et un bouton « ✓ J'ai lu » : l'alerte du bandeau rouge reste affichée jusqu'à ce que vous appuyiez dessus ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🗑 Supprimer » sous chacun de vos messages le supprime.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe), plus l'activation des notifications (résumé du jour et rappels de RV, à l'ouverture de l'app). Le raccourci « 💡 Une idée ? » et la boîte à idées ne concernent que les chauffeurs.</p>`,
     superadmin: `<p>Mêmes fonctions que pour Angélique, plus la gestion des comptes et des rôles. Les mises à jour de l'appli se détectent automatiquement (contrôle toutes les 5 minutes et au retour dans l'app) : aucune action n'est à faire après une mise à jour GitHub. Le badge de version en haut permet de forcer la recherche.</p><p>👥 <b>Présence</b> : dans le bandeau rouge, à côté de la prochaine date de maintenance, la pastille « En ligne » indique, sur toutes les pages, combien de personnes sont connectées (vous exclu) et leurs noms ; touchez-la pour le détail. Elle est verte quand quelqu'un est en ligne.</p>`,
@@ -19658,7 +19673,7 @@ function toast(msg, duree) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261208.1724';
+const APP_VERSION = '261208.1734';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
