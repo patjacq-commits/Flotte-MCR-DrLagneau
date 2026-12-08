@@ -1782,7 +1782,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1559</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1612</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -7166,7 +7166,7 @@ async function envoyerSuggestion() {
 async function renderMesSuggestions() {
   const container = document.getElementById('mes-suggestions-container');
   if (!container || !currentUser?.uid) return;
-  container.innerHTML = '<p style="color:var(--texte-sec);font-size:12px">Chargement…</p>';
+  if (!container.innerHTML.trim()) container.innerHTML = '<p style="color:var(--texte-sec);font-size:12px">Chargement…</p>';
 
   try {
     const snap = await db.collection('suggestionsChauf')
@@ -7259,6 +7259,15 @@ function demarrerSurveillanceReponsesIdees() {
   if (!currentUser?.uid || userIsAdmin()) return;
   window._reponsesIdeesVerifiees = false;
   verifierReponsesIdees();
+  // Temps réel : une réponse (ou une suppression) apparaît tout de suite, sans rafraîchir l'app
+  try {
+    let premier = true;
+    window._reponsesIdeesUnsub = db.collection('suggestionsChauf').where('uid', '==', currentUser.uid).onSnapshot(() => {
+      if (premier) { premier = false; return; }
+      if (document.getElementById('page-profil')?.classList.contains('active')) renderMesSuggestions();   // liste ouverte : mise à jour directe
+      else verifierReponsesIdees();                                                                      // sinon : point rouge + message
+    }, () => {});
+  } catch (e) {}
   window._reponsesIdeesTimer = setInterval(() => { if (document.visibilityState === 'visible') verifierReponsesIdees(); }, 120000);
   window._reponsesIdeesVis = () => { if (document.visibilityState === 'visible') verifierReponsesIdees(); };
   document.addEventListener('visibilitychange', window._reponsesIdeesVis);
@@ -7267,6 +7276,7 @@ function arreterSurveillanceReponsesIdees() {
   clearInterval(window._reponsesIdeesTimer); window._reponsesIdeesTimer = null;
   if (window._reponsesIdeesVis) document.removeEventListener('visibilitychange', window._reponsesIdeesVis);
   window._reponsesIdeesVis = null;
+  if (window._reponsesIdeesUnsub) { try { window._reponsesIdeesUnsub(); } catch (e) {} window._reponsesIdeesUnsub = null; }
   majPointReponsesIdees(0);
 }
 
@@ -8520,7 +8530,7 @@ const AIDE_CONTENU = {
     chauffeur: `<ul style="margin:0;padding-left:20px">
         <li>Mode gros caractères, numéro de portable (pour être rappelé en cas de besoin), changement de mot de passe (8 caractères minimum ; mot de passe oublié : « Mot de passe oublié ? » sur l'écran de connexion — l'e-mail de réinitialisation est en français).</li>
         <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4, et un bouton « ⛶ Plein écran » l'affiche sur tout l'écran (« 🗗 Réduire » pour revenir).</li>
-        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, un <b>point rouge</b> apparaît sur ce bouton (et un message s'affiche) ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🗑 Supprimer » sous chacun de vos messages le supprime.</li>
+        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, un <b>point rouge</b> apparaît <b>aussitôt</b> sur ce bouton (et un message s'affiche), sans rien rafraîchir ; si le Profil est déjà ouvert, la réponse s'y ajoute directement ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🗑 Supprimer » sous chacun de vos messages le supprime.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe), plus l'activation des notifications (résumé du jour et rappels de RV, à l'ouverture de l'app). Le raccourci « 💡 Une idée ? » et la boîte à idées ne concernent que les chauffeurs.</p>`,
     superadmin: `<p>Mêmes fonctions que pour Angélique, plus la gestion des comptes et des rôles. Les mises à jour de l'appli se détectent automatiquement (contrôle toutes les 5 minutes et au retour dans l'app) : aucune action n'est à faire après une mise à jour GitHub. Le badge de version en haut permet de forcer la recherche.</p><p>👥 <b>Présence</b> : dans le bandeau rouge, à côté de la prochaine date de maintenance, la pastille « En ligne » indique, sur toutes les pages, combien de personnes sont connectées (vous exclu) et leurs noms ; touchez-la pour le détail. Elle est verte quand quelqu'un est en ligne.</p>`,
@@ -19602,7 +19612,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261208.1559';
+const APP_VERSION = '261208.1612';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
