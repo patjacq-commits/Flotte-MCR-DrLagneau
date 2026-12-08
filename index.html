@@ -522,7 +522,7 @@
         const nouveaux = nonlus.filter(m => !connus.has(m.id));
         nonlus.forEach(m => connus.add(m.id));
         window.majBadgeIdees?.(nonlus.length);
-        if (!premier && nouveaux.length) toast('💡 Nouvelle idée de ' + (nouveaux[0].auteur || 'chauffeur'));
+        if (!premier && nouveaux.length) toast('💡 Nouvelle idée de ' + (nouveaux[0].auteur || 'chauffeur'), 8000);
         premier = false;
       }, e => console.warn('Firebase suggestionsChauf listen error:', e)));
       window.demarrerSurveillanceIdees?.();
@@ -870,6 +870,13 @@ button { cursor: pointer; }
 .navbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.4); border-radius: 2px; }
 @media (max-width:600px) { .navbar::-webkit-scrollbar { display:none; } }
 .idee-court { display:none; }
+.idee-rep { display:none; }
+#navbar-idee.idee-alerte .idee-normal { display:none; }
+#navbar-idee.idee-alerte .idee-rep { display:inline; }
+#navbar-idee.idee-alerte, .navbar-alerte-btn { background:#ffd43b !important; color:#5c3d00 !important; animation:navbar-alerte-pulse 1.2s ease-in-out infinite; }
+.navbar-alerte-btn { border:none; font-size:12px; font-weight:700; cursor:pointer; padding:5px 10px; border-radius:8px; flex-shrink:0; white-space:nowrap; }
+#navbar-idee.idee-alerte .idee-point { background:#c92a2a; }
+@keyframes navbar-alerte-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,212,59,0.9); } 50% { box-shadow:0 0 0 6px rgba(255,212,59,0); } }
 .idee-point { display:inline-block; min-width:16px; height:16px; line-height:16px; text-align:center; font-size:10px; font-weight:700; background:#e03131; color:#fff; border-radius:8px; margin-left:5px; padding:0 4px; }
 @media (max-width:700px) { .idee-long { display:none; } .idee-court { display:inline; } }
 .navbar-logo { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
@@ -1763,7 +1770,11 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
 
   <!-- Boîte à idées (chauffeurs uniquement) : accès direct depuis n'importe quel onglet -->
   <button id="navbar-idee" onclick="allerIdeeChauffeur()" title="Une idée ou une remarque pour améliorer l'app"
-    style="display:none;background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;padding:5px 10px;border-radius:8px;flex-shrink:0;white-space:nowrap">💡 <span class="idee-long">Une idée ou une remarque</span><span class="idee-court">Idée ?</span></button>
+    style="display:none;background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;padding:5px 10px;border-radius:8px;flex-shrink:0;white-space:nowrap"><span class="idee-normal">💡 <span class="idee-long">Une idée ou une remarque</span><span class="idee-court">Idée ?</span></span><span class="idee-rep">💬 <span class="idee-long">Patrick a répondu</span><span class="idee-court">Réponse</span></span></button>
+
+  <!-- Boîte à idées (superadmin) : toujours visible dans le bandeau rouge tant qu'il reste des messages non lus -->
+  <button id="navbar-idees-admin" onclick="allerBoiteIdees()" title="Nouveaux messages dans la boîte à idées"
+    style="display:none" class="navbar-alerte-btn">💡 <span class="idees-admin-txt"></span></button>
 
   <!-- Bouton recherche globale -->
   <button onclick="ouvrirRecherche()" title="Recherche rapide"
@@ -1782,7 +1793,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1625</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1724</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -7246,6 +7257,7 @@ function marquerReponsesIdeesVues(mesMsg) {
 function majPointReponsesIdees(nb) {
   window._nbReponsesIdees = nb;
   const b = document.getElementById('navbar-idee'); if (!b) return;
+  b.classList.toggle('idee-alerte', nb > 0);
   let pt = b.querySelector('.idee-point');
   if (nb > 0) {
     if (!pt) { pt = document.createElement('span'); pt.className = 'idee-point'; b.appendChild(pt); }
@@ -7276,7 +7288,7 @@ async function verifierReponsesIdees() {
     const nouvelles = snap.docs.map(d => d.data()).filter(m => (m.reponses || []).length > (vu[String(m.id)] || 0));
     const avant = window._nbReponsesIdees || 0;
     majPointReponsesIdees(nouvelles.length);
-    if (nouvelles.length > avant && window._reponsesIdeesVerifiees) toast('💡 Patrick a répondu à votre idée');
+    if (nouvelles.length > avant && window._reponsesIdeesVerifiees) toast('💡 Patrick a répondu à votre idée', 8000);
     window._reponsesIdeesVerifiees = true;
   } catch (e) { /* silencieux : sans accès, pas de point rouge */ }
 }
@@ -7290,7 +7302,7 @@ function demarrerSurveillanceReponsesIdees() {
     let premier = true;
     window._reponsesIdeesUnsub = db.collection('suggestionsChauf').where('uid', '==', currentUser.uid).onSnapshot(() => {
       if (premier) { premier = false; return; }
-      if (document.getElementById('page-profil')?.classList.contains('active')) { renderMesSuggestions(); toast('💡 Patrick a répondu à votre idée'); }   // liste ouverte : mise à jour directe
+      if (document.getElementById('page-profil')?.classList.contains('active')) { renderMesSuggestions(); toast('💡 Patrick a répondu à votre idée', 8000); }   // liste ouverte : mise à jour directe
       else verifierReponsesIdees();                                                                      // sinon : point rouge + message
     }, () => {});
   } catch (e) {}
@@ -8549,14 +8561,14 @@ const AIDE_CONTENU = {
       <li>Un compte actif peut ensuite être ⏸ suspendu ou 🗑 supprimé à tout moment.</li>
       <li>« Connectés en ce moment » : qui est en ligne, en temps réel.</li>
       <li>« Historique des modifications » : journal de toutes les actions, filtrable par <b>année et mois</b> (mois en cours par défaut ; « Toutes périodes » = les 200 dernières) puis par action et par type. Il n'est <b>jamais purgé automatiquement</b> : une ligne indique la plus ancienne entrée, et au-delà de 5 ans l'app vous propose (sans rien supprimer sans votre accord, et après avoir téléchargé une sauvegarde .json) de nettoyer les plus anciennes.</li>
-      <li>« Boîte à idées des chauffeurs » (tout en bas de la page) : toutes les suggestions reçues, avec possibilité de répondre. À chaque nouveau message, un <b>badge orange</b> s'affiche sur l'onglet 👥 Comptes (qui clignote), une bannière apparaît en haut de la page (un appui y mène directement) et une notification s'affiche si l'app est ouverte.</li>
+      <li>« Boîte à idées des chauffeurs » (tout en bas de la page) : toutes les suggestions reçues, avec possibilité de répondre. À chaque nouveau message, un bouton jaune clignotant <b>« 💡 N nouveau message — boîte à idées »</b> apparaît dans le <b>bandeau rouge</b> (visible sur tous les onglets : un appui y mène directement ; il reste affiché tant que des messages ne sont pas lus), un badge orange s'affiche sur l'onglet 👥 Comptes, une bannière apparaît sur l'accueil et une notification (8 secondes) s'affiche si l'app est ouverte.</li>
       <li>« Erreurs techniques signalées » : journal automatique des erreurs JS rencontrées.</li>
     </ul>`,
   profil: {
     chauffeur: `<ul style="margin:0;padding-left:20px">
         <li>Mode gros caractères, numéro de portable (pour être rappelé en cas de besoin), changement de mot de passe (8 caractères minimum ; mot de passe oublié : « Mot de passe oublié ? » sur l'écran de connexion — l'e-mail de réinitialisation est en français).</li>
         <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4, et un bouton « ⛶ Plein écran » l'affiche sur tout l'écran (« 🗗 Réduire » pour revenir).</li>
-        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, tout s'affiche <b>aussitôt</b>, sans rien rafraîchir : un message « Patrick a répondu à votre idée », un <b>point rouge</b> sur « 💡 Idée ? » et sur l'onglet Profil, et une <b>bannière verte</b> sur l'accueil. Ils restent affichés tant que vous n'avez pas lu la réponse ; dans « Mes messages précédents », la réponse porte l'étiquette « 🆕 Nouvelle réponse ». Si le Profil est déjà ouvert, la réponse s'y ajoute directement ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🗑 Supprimer » sous chacun de vos messages le supprime.</li>
+        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, tout s'affiche <b>aussitôt</b>, sans rien rafraîchir : un message « Patrick a répondu à votre idée », le bouton du bandeau rouge devient <b>jaune clignotant « 💬 Patrick a répondu »</b> (visible sur tous les onglets), un point rouge sur l'onglet Profil et une <b>bannière verte</b> sur l'accueil. Ils restent affichés tant que vous n'avez pas lu la réponse ; dans « Mes messages précédents », la réponse porte l'étiquette « 🆕 Nouvelle réponse ». Si le Profil est déjà ouvert, la réponse s'y ajoute directement ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🗑 Supprimer » sous chacun de vos messages le supprime.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe), plus l'activation des notifications (résumé du jour et rappels de RV, à l'ouverture de l'app). Le raccourci « 💡 Une idée ? » et la boîte à idées ne concernent que les chauffeurs.</p>`,
     superadmin: `<p>Mêmes fonctions que pour Angélique, plus la gestion des comptes et des rôles. Les mises à jour de l'appli se détectent automatiquement (contrôle toutes les 5 minutes et au retour dans l'app) : aucune action n'est à faire après une mise à jour GitHub. Le badge de version en haut permet de forcer la recherche.</p><p>👥 <b>Présence</b> : dans le bandeau rouge, à côté de la prochaine date de maintenance, la pastille « En ligne » indique, sur toutes les pages, combien de personnes sont connectées (vous exclu) et leurs noms ; touchez-la pour le détail. Elle est verte quand quelqu'un est en ligne.</p>`,
@@ -9321,6 +9333,8 @@ function appliquerDroits() {
   const carteIdees = document.getElementById('carte-boite-idees');
   if (carteIdees) carteIdees.style.display = (!isAdm) ? '' : 'none';
   // Raccourci « 💡 Une idée ou une remarque » dans le bandeau rouge (chauffeurs) ; notifications réservées aux administrateurs
+  const btnIdeesAdm = document.getElementById('navbar-idees-admin');
+  if (btnIdeesAdm && !isSA) btnIdeesAdm.style.display = 'none';
   const btnIdee = document.getElementById('navbar-idee');
   if (btnIdee) btnIdee.style.display = (!isAdm) ? '' : 'none';
   if (!isAdm) { if (!window._reponsesIdeesTimer) demarrerSurveillanceReponsesIdees(); } else arreterSurveillanceReponsesIdees();
@@ -12223,7 +12237,7 @@ async function verifierIdeesNonLues() {
     const nb = snap.docs.filter(d => (d.data() || {}).statut === 'nonlu').length;
     const avant = window._nbIdeesNouvelles || 0;
     majBadgeIdees(nb);
-    if (nb > avant && window._ideesVerifiees) toast('💡 Nouvelle idée dans la boîte à idées');
+    if (nb > avant && window._ideesVerifiees) toast('💡 Nouvelle idée dans la boîte à idées', 8000);
     window._ideesVerifiees = true;
   } catch (e) { console.warn('verifierIdeesNonLues:', e); }
 }
@@ -12252,6 +12266,12 @@ function majBadgeIdees(nb) {
       badge.textContent = nb;
     } else if (badge) badge.remove();
     tab.classList.toggle('tab-msg-urgent', nb > 0 && !tab.classList.contains('active'));
+  }
+  const nbBtn = document.getElementById('navbar-idees-admin');
+  if (nbBtn) {
+    nbBtn.style.display = (nb > 0 && userIsSuperAdmin()) ? '' : 'none';
+    const tx = nbBtn.querySelector('.idees-admin-txt');
+    if (tx) tx.textContent = nb + ' nouveau' + (nb > 1 ? 'x' : '') + ' message' + (nb > 1 ? 's' : '') + ' — boîte à idées';
   }
   const acc = document.getElementById('idees-accueil');
   if (acc) {
@@ -19620,11 +19640,11 @@ function printReport(type) {
 // ============================================================
 // TOAST
 // ============================================================
-function toast(msg) {
+function toast(msg, duree) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.style.display = 'block';
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+  t._timer = setTimeout(() => { t.style.display = 'none'; }, duree || 3000);
 }
 
 // ============================================================
@@ -19638,7 +19658,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261208.1625';
+const APP_VERSION = '261208.1724';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
