@@ -1793,7 +1793,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1754</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1809</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -7188,7 +7188,9 @@ async function renderMesSuggestions(live, sansEtiquette) {
   try {
     const snap = await db.collection('suggestionsChauf')
       .where('uid', '==', currentUser.uid).get();
-    const mesMsg = snap.docs.map(d => d.data()).filter(m => !m.masque).sort((a,b) => b.date.localeCompare(a.date));
+    const tousMes = snap.docs.map(d => d.data()).filter(m => !m.retireChauf).sort((a,b) => b.date.localeCompare(a.date));
+    const mesMsg = tousMes.filter(m => !m.masque);      // liste normale
+    const masques = tousMes.filter(m => m.masque);      // masqués (récupérables)
     // réponses pas encore lues : étiquette « 🆕 Nouvelle réponse » gardée jusqu'à la sortie du Profil
     const _vuAvant = _lireIdeesVues();
     window._ideesNouvelles = window._ideesNouvelles || new Set();
@@ -7201,9 +7203,9 @@ async function renderMesSuggestions(live, sansEtiquette) {
       marquerReponsesIdeesVues(mesMsg);   // le chauffeur les voit : le point rouge disparaît
     }
 
-    if (!mesMsg.length) { container.innerHTML = ''; return; }
+    if (!mesMsg.length && !masques.length) { container.innerHTML = ''; return; }
 
-    container.innerHTML = '<div style="font-size:12px;font-weight:700;color:var(--texte-sec);'
+    container.innerHTML = (mesMsg.length ? '<div style="font-size:12px;font-weight:700;color:var(--texte-sec);'
       + 'text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Mes messages précédents</div>'
       + mesMsg.map(m => {
         const dateStr = new Date(m.date).toLocaleString('fr-BE',
@@ -7228,7 +7230,7 @@ async function renderMesSuggestions(live, sansEtiquette) {
           + reponseHtml
           + '<div>' + btnSuppr + '</div>'
           + '</div>';
-      }).join('');
+      }).join('') : '') + rendreMasquesIdees(masques);
   } catch(e) {
     container.innerHTML = '<p style="color:var(--rouge);font-size:12px">❌ Impossible de charger vos messages précédents (' + echapperHtml(e.message || e) + ').</p>';
   }
@@ -7237,8 +7239,30 @@ async function renderMesSuggestions(live, sansEtiquette) {
 /* « ✓ J'ai lu » : retire l'alerte du bandeau rouge */
 function marquerReponsesLues() { window._ideesNouvelles = new Set(); renderMesSuggestions(false, true); }
 
-/* Masque un message de MA liste (le superadmin le garde dans sa boîte à idées) */
-async function masquerMonMessageIdee(id) {
+/* Messages masqués par le chauffeur : repliés, récupérables (↩ Réafficher) ou à retirer pour de bon */
+function basculerMasquesIdees() { window._masquesIdeesVisibles = !window._masquesIdeesVisibles; renderMesSuggestions(false, true); }
+function rendreMasquesIdees(masques) {
+  if (!masques.length) return '';
+  const ouvert = !!window._masquesIdeesVisibles;
+  let h = '<div style="margin-top:10px"><button class="btn btn-sm" onclick="basculerMasquesIdees()">🙈 Masqués (' + masques.length + ') ' + (ouvert ? '▾' : '▸') + '</button></div>';
+  if (ouvert) {
+    h += '<div style="margin-top:8px">' + masques.map(m => {
+      const dateStr = new Date(m.date).toLocaleString('fr-BE', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
+      const rep = (m.reponses || []).map(r => '<div style="margin-top:4px;padding:6px 8px;background:var(--bleu-clair);border-radius:6px;font-size:12px"><b>↩ Patrick :</b> ' + echapperHtml(r.texte) + '</div>').join('');
+      return '<div style="border:1px dashed var(--gris-bord);border-radius:8px;padding:8px 10px;margin-bottom:6px;background:#fafafa">'
+        + '<div style="font-size:11px;color:var(--texte-sec)">' + dateStr + '</div>'
+        + '<div style="font-size:13px">' + echapperHtml(m.texte) + '</div>' + rep
+        + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'
+        + '<button class="btn btn-sm" style="font-size:11px;padding:3px 8px" onclick="reafficherMonMessageIdee(' + idSur(m.id) + ')">↩ Réafficher</button>'
+        + '<button class="btn btn-sm" style="font-size:11px;padding:3px 8px;color:var(--rouge);border-color:var(--rouge-clair)" onclick="retirerMonMessageIdee(' + idSur(m.id) + ')">🧹 Retirer définitivement</button>'
+        + '</div></div>';
+    }).join('') + '</div>';
+  }
+  return h;
+}
+
+/* Écrit un changement d'état sur MON message (jamais celui d'un autre) */
+async function _majMonMessageIdee(id, champs, confirmation, toastOk) {
   if (!currentUser?.uid) return;
   try {
     const ref = db.collection('suggestionsChauf').doc(String(id));
@@ -7246,13 +7270,24 @@ async function masquerMonMessageIdee(id) {
     const m = doc.exists ? doc.data() : null;
     if (!m) { renderMesSuggestions(); return; }
     if (m.uid !== currentUser.uid) { toast('❌ Ce message n\'est pas le vôtre.'); return; }
-    if (!confirm('Masquer ce message de votre liste ?\nPatrick en garde une copie.\n\n« ' + String(m.texte || '').slice(0, 120) + ' »')) return;
-    await ref.set({ masque: true, masqueLe: new Date().toISOString() }, { merge: true });
-    toast('🙈 Message masqué');
-    renderMesSuggestions();
+    if (confirmation && !confirm(confirmation + '\n\n« ' + String(m.texte || '').slice(0, 120) + ' »')) return;
+    await ref.set(champs, { merge: true });
+    toast(toastOk);
+    renderMesSuggestions(false, true);
   } catch (e) {
-    toast('❌ Impossible de masquer : ' + (e.message || e));
+    toast('❌ Action impossible : ' + (e.message || e));
   }
+}
+/* Masque un message de MA liste (le superadmin le garde dans sa boîte à idées) — récupérable dans « Masqués » */
+function masquerMonMessageIdee(id) {
+  return _majMonMessageIdee(id, { masque: true, masqueLe: new Date().toISOString() }, 'Masquer ce message de votre liste ?\nVous pourrez le retrouver dans « Masqués ». Patrick en garde une copie.', '🙈 Message masqué');
+}
+function reafficherMonMessageIdee(id) {
+  return _majMonMessageIdee(id, { masque: false }, '', '↩ Message réaffiché');
+}
+/* Retire définitivement un message de MA vue (il disparaît pour moi ; la base l'efface quand Patrick l'a aussi retiré, ou après 2 ans) */
+function retirerMonMessageIdee(id) {
+  return _majMonMessageIdee(id, { retireChauf: true, retireChaufLe: new Date().toISOString() }, 'Retirer DÉFINITIVEMENT ce message de votre historique ?\nVous ne pourrez plus le retrouver.', '🧹 Message retiré');
 }
 
 /* ── Réponses de Patrick à mes idées : point rouge sur « 💡 Idée ? » + toast ── */
@@ -7295,7 +7330,7 @@ async function verifierReponsesIdees() {
   try {
     const snap = await db.collection('suggestionsChauf').where('uid', '==', currentUser.uid).get();
     const vu = _lireIdeesVues();
-    const nouvelles = snap.docs.map(d => d.data()).filter(m => !m.masque && (m.reponses || []).length > (vu[String(m.id)] || 0));
+    const nouvelles = snap.docs.map(d => d.data()).filter(m => !m.masque && !m.retireChauf && (m.reponses || []).length > (vu[String(m.id)] || 0));
     const avant = window._nbReponsesIdees || 0;
     majPointReponsesIdees(nouvelles.length);
     if (nouvelles.length > avant && window._reponsesIdeesVerifiees) toast('💡 Patrick a répondu à votre idée', 8000);
@@ -8576,14 +8611,14 @@ const AIDE_CONTENU = {
       <li>Un compte actif peut ensuite être ⏸ suspendu ou 🗑 supprimé à tout moment.</li>
       <li>« Connectés en ce moment » : qui est en ligne, en temps réel.</li>
       <li>« Historique des modifications » : journal de toutes les actions, filtrable par <b>année et mois</b> (mois en cours par défaut ; « Toutes périodes » = les 200 dernières) puis par action et par type. Il n'est <b>jamais purgé automatiquement</b> : une ligne indique la plus ancienne entrée, et au-delà de 5 ans l'app vous propose (sans rien supprimer sans votre accord, et après avoir téléchargé une sauvegarde .json) de nettoyer les plus anciennes.</li>
-      <li>« Boîte à idées des chauffeurs » (tout en bas de la page) : toutes les suggestions reçues, avec possibilité de répondre. Le bouton <b>« 📦 Archiver »</b> retire un message de la liste (et du compteur) <b>sans le supprimer chez le chauffeur</b>, qui le garde dans son historique ; « 📦 Archives (N) » permet de les revoir, de les <b>désarchiver</b> ou de les supprimer définitivement (le chauffeur les perdra alors aussi). Un message masqué par le chauffeur reste visible chez vous (« 🙈 Masqué par le chauffeur »). Les messages sont conservés <b>2 ans</b>, puis supprimés automatiquement. À chaque nouveau message, un bouton jaune clignotant <b>« 💡 N nouveau message — boîte à idées »</b> apparaît dans le <b>bandeau rouge</b> (visible sur tous les onglets : un appui y mène directement ; il reste affiché tant que des messages ne sont pas lus), un badge orange s'affiche sur l'onglet 👥 Comptes, une bannière apparaît sur l'accueil et une notification (8 secondes) s'affiche si l'app est ouverte.</li>
+      <li>« Boîte à idées des chauffeurs » (tout en bas de la page) : toutes les suggestions reçues, avec possibilité de répondre. Le bouton <b>« 📦 Archiver »</b> retire un message de la liste (et du compteur) <b>sans le supprimer chez le chauffeur</b>, qui le garde dans son historique ; « 📦 Archives (N) » permet de les revoir, de les <b>désarchiver</b> ou de les « 🧹 Retirer de mes archives » (ils disparaissent de votre écran, mais le chauffeur les garde). Un message masqué par le chauffeur reste visible chez vous (« 🙈 Masqué par le chauffeur »). Les messages sont conservés <b>2 ans</b>, puis supprimés automatiquement. À chaque nouveau message, un bouton jaune clignotant <b>« 💡 N nouveau message — boîte à idées »</b> apparaît dans le <b>bandeau rouge</b> (visible sur tous les onglets : un appui y mène directement ; il reste affiché tant que des messages ne sont pas lus), un badge orange s'affiche sur l'onglet 👥 Comptes, une bannière apparaît sur l'accueil et une notification (8 secondes) s'affiche si l'app est ouverte.</li>
       <li>« Erreurs techniques signalées » : journal automatique des erreurs JS rencontrées.</li>
     </ul>`,
   profil: {
     chauffeur: `<ul style="margin:0;padding-left:20px">
         <li>Mode gros caractères, numéro de portable (pour être rappelé en cas de besoin), changement de mot de passe (8 caractères minimum ; mot de passe oublié : « Mot de passe oublié ? » sur l'écran de connexion — l'e-mail de réinitialisation est en français).</li>
         <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4, et un bouton « ⛶ Plein écran » l'affiche sur tout l'écran (« 🗗 Réduire » pour revenir).</li>
-        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, tout s'affiche <b>aussitôt</b>, sans rien rafraîchir : un message « Patrick a répondu à votre idée », le bouton du bandeau rouge devient <b>jaune clignotant « 💬 Patrick a répondu »</b> (visible sur tous les onglets), un point rouge sur l'onglet Profil et une <b>bannière verte</b> sur l'accueil. Ils restent affichés tant que vous n'avez pas lu la réponse ; dans « Mes messages précédents », la réponse porte l'étiquette « 🆕 Nouvelle réponse ». Si le Profil est déjà ouvert, la réponse s'y ajoute directement, avec « 🆕 Nouvelle réponse » et un bouton « ✓ J'ai lu » : l'alerte du bandeau rouge reste affichée jusqu'à ce que vous appuyiez dessus ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🙈 Masquer » sous chacun de vos messages le retire de votre liste (Patrick en garde une copie). Vos messages sont conservés 2 ans.</li>
+        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, tout s'affiche <b>aussitôt</b>, sans rien rafraîchir : un message « Patrick a répondu à votre idée », le bouton du bandeau rouge devient <b>jaune clignotant « 💬 Patrick a répondu »</b> (visible sur tous les onglets), un point rouge sur l'onglet Profil et une <b>bannière verte</b> sur l'accueil. Ils restent affichés tant que vous n'avez pas lu la réponse ; dans « Mes messages précédents », la réponse porte l'étiquette « 🆕 Nouvelle réponse ». Si le Profil est déjà ouvert, la réponse s'y ajoute directement, avec « 🆕 Nouvelle réponse » et un bouton « ✓ J'ai lu » : l'alerte du bandeau rouge reste affichée jusqu'à ce que vous appuyiez dessus ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🙈 Masquer » sous chacun de vos messages le retire de votre liste (Patrick en garde une copie) ; « 🙈 Masqués (N) » permet de les revoir, de les <b>↩ Réafficher</b> ou de les « 🧹 Retirer définitivement ». Même si Patrick archive ou retire un message de son côté, vous le gardez dans votre historique. Vos messages sont conservés 2 ans.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe), plus l'activation des notifications (résumé du jour et rappels de RV, à l'ouverture de l'app). Le raccourci « 💡 Une idée ? » et la boîte à idées ne concernent que les chauffeurs.</p>`,
     superadmin: `<p>Mêmes fonctions que pour Angélique, plus la gestion des comptes et des rôles. Les mises à jour de l'appli se détectent automatiquement (contrôle toutes les 5 minutes et au retour dans l'app) : aucune action n'est à faire après une mise à jour GitHub. Le badge de version en haut permet de forcer la recherche.</p><p>👥 <b>Présence</b> : dans le bandeau rouge, à côté de la prochaine date de maintenance, la pastille « En ligne » indique, sur toutes les pages, combien de personnes sont connectées (vous exclu) et leurs noms ; touchez-la pour le détail. Elle est verte quand quelqu'un est en ligne.</p>`,
@@ -10048,8 +10083,9 @@ async function renderSuggestionsChauf() {
   try {
     const snap = await db.collection('suggestionsChauf').get();
     const tous = snap.docs.map(d => d.data()).sort((a,b) => b.date.localeCompare(a.date));
-    const msgs = tous.filter(m => !m.archive);            // messages actifs
-    rendreArchivesIdees(tous.filter(m => m.archive));     // messages archivés (le chauffeur les garde dans son historique)
+    const visibles = tous.filter(m => !m.retireAdmin);
+    const msgs = visibles.filter(m => !m.archive);            // messages actifs
+    rendreArchivesIdees(visibles.filter(m => m.archive));     // messages archivés (le chauffeur les garde dans son historique)
 
     if (!msgs.length) {
       container.innerHTML = '<p style="color:var(--texte-sec);text-align:center;padding:16px">Aucun message pour l\'instant.</p>';
@@ -10138,6 +10174,31 @@ async function desarchiverSuggestion(id) {
     renderSuggestionsChauf();
   } catch (e) { toast('❌ Erreur : ' + (e.message || e)); }
 }
+/* Retire une archive de MA vue (le chauffeur la garde). Effacée de la base seulement si le chauffeur l'a aussi retirée. */
+async function retirerArchiveSuggestion(id) {
+  if (!userIsSuperAdmin()) return;
+  try {
+    const ref = db.collection('suggestionsChauf').doc(String(id));
+    const doc = await ref.get();
+    const m = doc.exists ? doc.data() : null;
+    if (!m) { renderSuggestionsChauf(); return; }
+    if (!confirm('Retirer ce message de vos archives ?\nVous ne pourrez plus le revoir. Le chauffeur le garde dans son historique.\n\n' + (m.auteur || '') + ' — « ' + String(m.texte || '').slice(0, 120) + ' »')) return;
+    if (m.retireChauf) await ref.delete();                                              // le chauffeur l'avait déjà retiré : plus personne n'en a besoin
+    else await ref.set({ retireAdmin: true, retireAdminLe: new Date().toISOString() }, { merge: true });
+    toast('🧹 Retiré de vos archives');
+    renderSuggestionsChauf();
+  } catch (e) { toast('❌ Erreur : ' + (e.message || e)); }
+}
+/* Nettoyage (superadmin) : efface les messages retirés par les DEUX côtés */
+async function nettoyerIdeesRetirees() {
+  if (!userIsSuperAdmin() || !window.db) return;
+  try {
+    const snap = await db.collection('suggestionsChauf').get();
+    const aEffacer = snap.docs.filter(d => { const m = d.data() || {}; return m.retireAdmin && m.retireChauf; });
+    if (!aEffacer.length) return;
+    const batch = db.batch(); aEffacer.forEach(d => batch.delete(d.ref)); await batch.commit();
+  } catch (e) { console.warn('nettoyerIdeesRetirees:', e); }
+}
 function basculerArchivesIdees() { window._archivesIdeesVisibles = !window._archivesIdeesVisibles; renderSuggestionsChauf(); }
 function rendreArchivesIdees(archives) {
   const box = document.getElementById('suggestions-archives'); if (!box) return;
@@ -10153,7 +10214,7 @@ function rendreArchivesIdees(archives) {
         + '<div style="font-size:13px">' + echapperHtml(m.texte) + '</div>' + rep
         + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">'
         + '<button class="btn btn-sm" style="font-size:11px;padding:3px 8px" onclick="desarchiverSuggestion(' + idSur(m.id) + ')">↩ Désarchiver</button>'
-        + '<button class="btn btn-sm" style="font-size:11px;padding:3px 8px;color:var(--rouge);border-color:var(--rouge-clair)" onclick="supprimerSuggestion(' + idSur(m.id) + ')">🗑 Supprimer définitivement</button>'
+        + '<button class="btn btn-sm" style="font-size:11px;padding:3px 8px;color:var(--rouge);border-color:var(--rouge-clair)" onclick="retirerArchiveSuggestion(' + idSur(m.id) + ')" title="Disparaît de vos archives ; le chauffeur la garde dans son historique">🧹 Retirer de mes archives</button>'
         + '</div></div>';
     }).join('') + '</div>';
   }
@@ -19715,7 +19776,7 @@ function toast(msg, duree) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261208.1754';
+const APP_VERSION = '261208.1809';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
@@ -20083,6 +20144,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(nettoyerPhotosAnciennes, 12000); // nettoyage photos > 12 mois
     setTimeout(() => nettoyerCollectionAncienne('erreursApp', 90, 'Erreurs techniques'), 14000);
     setTimeout(() => nettoyerCollectionAncienne('suggestionsChauf', 730, 'Boîte à idées'), 16000);
+    setTimeout(() => nettoyerIdeesRetirees(), 18000);
   }
 
   // Attendre Firebase (max 4 secondes, sinon démarrer avec localStorage)
