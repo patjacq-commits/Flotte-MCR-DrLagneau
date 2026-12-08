@@ -870,6 +870,7 @@ button { cursor: pointer; }
 .navbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.4); border-radius: 2px; }
 @media (max-width:600px) { .navbar::-webkit-scrollbar { display:none; } }
 .idee-court { display:none; }
+.idee-point { display:inline-block; min-width:16px; height:16px; line-height:16px; text-align:center; font-size:10px; font-weight:700; background:#e03131; color:#fff; border-radius:8px; margin-left:5px; padding:0 4px; }
 @media (max-width:700px) { .idee-long { display:none; } .idee-court { display:inline; } }
 .navbar-logo { font-size: 22px; font-weight: 800; letter-spacing: 1px; }
 .navbar-title { font-size: 14px; opacity: 0.85; flex: 1; }
@@ -1781,7 +1782,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1505</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.1532</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -7167,6 +7168,7 @@ async function renderMesSuggestions() {
     const snap = await db.collection('suggestionsChauf')
       .where('uid', '==', currentUser.uid).get();
     const mesMsg = snap.docs.map(d => d.data()).sort((a,b) => b.date.localeCompare(a.date));
+    marquerReponsesIdeesVues(mesMsg);   // le chauffeur les voit : le point rouge disparaît
 
     if (!mesMsg.length) { container.innerHTML = ''; return; }
 
@@ -7184,16 +7186,84 @@ async function renderMesSuggestions() {
           ? m.reponses.map(r => '<div style="margin-top:6px;padding:8px 10px;background:var(--bleu-clair);'
               + 'border-radius:6px;font-size:13px"><b>↩ Patrick :</b> ' + echapperHtml(r.texte) + '</div>').join('')
           : '';
+        const btnSuppr = '<button class="btn btn-sm" style="margin-top:8px;font-size:11px;padding:3px 8px;color:var(--rouge);border-color:var(--rouge-clair)"'
+          + ' onclick="supprimerMonMessageIdee(' + idSur(m.id) + ')">🗑 Supprimer</button>';
         return '<div style="border:1px solid var(--gris-bord);border-radius:8px;padding:10px 12px;margin-bottom:8px">'
           + '<div style="font-size:11px;color:var(--texte-sec);margin-bottom:4px">' + dateStr + '</div>'
           + '<div style="font-size:13px">' + echapperHtml(m.texte) + '</div>'
           + '<div style="font-size:12px;margin-top:6px">' + statutHtml + '</div>'
           + reponseHtml
+          + '<div>' + btnSuppr + '</div>'
           + '</div>';
       }).join('');
   } catch(e) {
-    container.innerHTML = '';
+    container.innerHTML = '<p style="color:var(--rouge);font-size:12px">❌ Impossible de charger vos messages précédents (' + echapperHtml(e.message || e) + ').</p>';
   }
+}
+
+/* Supprime un message de la boîte à idées envoyé par CE chauffeur (jamais celui d'un autre) */
+async function supprimerMonMessageIdee(id) {
+  if (!currentUser?.uid) return;
+  try {
+    const ref = db.collection('suggestionsChauf').doc(String(id));
+    const doc = await ref.get();
+    const m = doc.exists ? doc.data() : null;
+    if (!m) { renderMesSuggestions(); return; }
+    if (m.uid !== currentUser.uid) { toast('❌ Ce message n\'est pas le vôtre.'); return; }
+    if (!confirm('Supprimer ce message ?\n\n« ' + String(m.texte || '').slice(0, 120) + ' »')) return;
+    await ref.delete();
+    toast('🗑 Message supprimé');
+    renderMesSuggestions();
+  } catch (e) {
+    toast('❌ Suppression impossible : ' + (e.message || e));
+  }
+}
+
+/* ── Réponses de Patrick à mes idées : point rouge sur « 💡 Idée ? » + toast ── */
+function _cleIdeesVues() { return 'mcr_idees_vues_' + (currentUser?.uid || ''); }
+function _lireIdeesVues() { try { return JSON.parse(localStorage.getItem(_cleIdeesVues()) || '{}'); } catch (e) { return {}; } }
+function marquerReponsesIdeesVues(mesMsg) {
+  const vu = _lireIdeesVues();
+  (mesMsg || []).forEach(m => { vu[String(m.id)] = (m.reponses || []).length; });
+  try { localStorage.setItem(_cleIdeesVues(), JSON.stringify(vu)); } catch (e) {}
+  majPointReponsesIdees(0);
+}
+function majPointReponsesIdees(nb) {
+  window._nbReponsesIdees = nb;
+  const b = document.getElementById('navbar-idee'); if (!b) return;
+  let pt = b.querySelector('.idee-point');
+  if (nb > 0) {
+    if (!pt) { pt = document.createElement('span'); pt.className = 'idee-point'; b.appendChild(pt); }
+    pt.textContent = nb;
+    b.title = nb + ' réponse' + (nb > 1 ? 's' : '') + ' de Patrick à vos idées — toucher pour lire';
+  } else if (pt) pt.remove();
+}
+async function verifierReponsesIdees() {
+  if (!currentUser?.uid || userIsAdmin() || !window.db) return;
+  try {
+    const snap = await db.collection('suggestionsChauf').where('uid', '==', currentUser.uid).get();
+    const vu = _lireIdeesVues();
+    const nouvelles = snap.docs.map(d => d.data()).filter(m => (m.reponses || []).length > (vu[String(m.id)] || 0));
+    const avant = window._nbReponsesIdees || 0;
+    majPointReponsesIdees(nouvelles.length);
+    if (nouvelles.length > avant && window._reponsesIdeesVerifiees) toast('💡 Patrick a répondu à votre idée');
+    window._reponsesIdeesVerifiees = true;
+  } catch (e) { /* silencieux : sans accès, pas de point rouge */ }
+}
+function demarrerSurveillanceReponsesIdees() {
+  arreterSurveillanceReponsesIdees();
+  if (!currentUser?.uid || userIsAdmin()) return;
+  window._reponsesIdeesVerifiees = false;
+  verifierReponsesIdees();
+  window._reponsesIdeesTimer = setInterval(() => { if (document.visibilityState === 'visible') verifierReponsesIdees(); }, 120000);
+  window._reponsesIdeesVis = () => { if (document.visibilityState === 'visible') verifierReponsesIdees(); };
+  document.addEventListener('visibilitychange', window._reponsesIdeesVis);
+}
+function arreterSurveillanceReponsesIdees() {
+  clearInterval(window._reponsesIdeesTimer); window._reponsesIdeesTimer = null;
+  if (window._reponsesIdeesVis) document.removeEventListener('visibilitychange', window._reponsesIdeesVis);
+  window._reponsesIdeesVis = null;
+  majPointReponsesIdees(0);
 }
 
 function initProfil() {
@@ -8446,7 +8516,7 @@ const AIDE_CONTENU = {
     chauffeur: `<ul style="margin:0;padding-left:20px">
         <li>Mode gros caractères, numéro de portable (pour être rappelé en cas de besoin), changement de mot de passe (8 caractères minimum ; mot de passe oublié : « Mot de passe oublié ? » sur l'écran de connexion — l'e-mail de réinitialisation est en français).</li>
         <li>📖 Mode d'emploi (bouton dans la bannière rouge) et ❓ aide de la page : un bouton « 🖨 Imprimer » permet d'imprimer tout le mode d'emploi de votre compte, ou seulement l'aide de la page affichée, sur A4, et un bouton « ⛶ Plein écran » l'affiche sur tout l'écran (« 🗗 Réduire » pour revenir).</li>
-        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil.</li>
+        <li>💡 Boîte à idées : envoyer une suggestion ou une remarque à Patrick, avec l'historique de vos propres envois. Depuis n'importe quel onglet, touchez <b>« 💡 Une idée ou une remarque »</b> dans le bandeau rouge (« 💡 Idée ? » sur smartphone) : vous arrivez directement sur la zone de saisie du Profil. Quand Patrick répond, un <b>point rouge</b> apparaît sur ce bouton (et un message s'affiche) ; la réponse est lue dans « Mes messages précédents ». Le bouton « 🗑 Supprimer » sous chacun de vos messages le supprime.</li>
       </ul>`,
     admin: `<p>Mêmes fonctions que pour un chauffeur (mode gros caractères, portable, mot de passe), plus l'activation des notifications (résumé du jour et rappels de RV, à l'ouverture de l'app). Le raccourci « 💡 Une idée ? » et la boîte à idées ne concernent que les chauffeurs.</p>`,
     superadmin: `<p>Mêmes fonctions que pour Angélique, plus la gestion des comptes et des rôles. Les mises à jour de l'appli se détectent automatiquement (contrôle toutes les 5 minutes et au retour dans l'app) : aucune action n'est à faire après une mise à jour GitHub. Le badge de version en haut permet de forcer la recherche.</p><p>👥 <b>Présence</b> : dans le bandeau rouge, à côté de la prochaine date de maintenance, la pastille « En ligne » indique, sur toutes les pages, combien de personnes sont connectées (vous exclu) et leurs noms ; touchez-la pour le détail. Elle est verte quand quelqu'un est en ligne.</p>`,
@@ -9213,6 +9283,7 @@ function appliquerDroits() {
   // Raccourci « 💡 Une idée ou une remarque » dans le bandeau rouge (chauffeurs) ; notifications réservées aux administrateurs
   const btnIdee = document.getElementById('navbar-idee');
   if (btnIdee) btnIdee.style.display = (!isAdm) ? '' : 'none';
+  if (!isAdm) { if (!window._reponsesIdeesTimer) demarrerSurveillanceReponsesIdees(); } else arreterSurveillanceReponsesIdees();
   const carteNotifs = document.getElementById('carte-notifs');
   if (carteNotifs) carteNotifs.style.display = isAdm ? '' : 'none';
 
@@ -19527,7 +19598,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261208.1505';
+const APP_VERSION = '261208.1532';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
