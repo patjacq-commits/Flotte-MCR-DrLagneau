@@ -1775,7 +1775,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261204.2030</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261208.0958</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -2888,27 +2888,37 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <div style="margin-top:16px" id="rv-historique">
     <h3 style="margin-bottom:10px">📋 Historique des RV</h3>
     <div id="hist-filtres" class="export-bar" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
-      <div style="display:flex;gap:4px;align-items:center">
+      <select id="hist-periode" onchange="majPeriodeHist()" title="Période affichée">
+        <option value="recents" selected>🕒 À venir et récents</option>
+        <option value="mois">Ce mois</option>
+        <option value="mois_prec">Mois précédent</option>
+        <option value="annee">Cette année</option>
+        <option value="annee_prec">Année précédente</option>
+        <option value="tout">Tout l'historique</option>
+        <option value="choisir">Choisir un mois…</option>
+      </select>
+      <div id="hist-choix-mois" style="display:none;gap:4px;align-items:center">
         <button class="btn btn-sm" onclick="naviguerPeriodeHist(-1)" title="Période précédente">‹</button>
         <select id="hist-annee" onchange="majPeriodeHist()"></select>
         <select id="hist-mois" onchange="renderHistorique()"></select>
         <button class="btn btn-sm" onclick="naviguerPeriodeHist(1)" title="Période suivante">›</button>
       </div>
       <select id="hist-filter-type" onchange="renderHistorique()">
-        <option value="">Tous les RV</option>
-        <option value="urgent">🚨 Interventions urgentes</option>
-        <option value="planifie">📅 Planifiés</option>
-        <option value="effectue">✅ Effectués</option>
-        <option value="annule">❌ Annulés</option>
-        <option value="maintenance">🔧 Maintenances</option>
+        <option value="" data-lbl="Tous les RV">Tous les RV</option>
+        <option value="urgent" data-lbl="🚨 Interventions urgentes">🚨 Interventions urgentes</option>
+        <option value="planifie" data-lbl="📅 Planifiés">📅 Planifiés</option>
+        <option value="effectue" data-lbl="✅ Effectués">✅ Effectués</option>
+        <option value="annule" data-lbl="❌ Annulés">❌ Annulés</option>
+        <option value="maintenance" data-lbl="🔧 Maintenances">🔧 Maintenances</option>
       </select>
+      <input type="search" id="hist-recherche" oninput="renderHistorique()" placeholder="🔍 Rechercher (véhicule, garage, type, notes)…" style="flex:1;min-width:190px;max-width:340px" />
       <select id="hist-regroupe" onchange="renderHistorique()" title="Présentation de la liste">
         <option value="liste">Liste simple</option>
         <option value="mois">Regrouper par mois</option>
         <option value="veh">Regrouper par véhicule</option>
       </select>
       <button class="btn" onclick="imprimerHistoriqueRV()" title="Imprimer la liste affichée">🖨 Imprimer</button>
-      <button id="hist-export-csv" class="btn admin-only" style="display:none" onclick="exportCSV()">⬇ Export CSV</button>
+      <button id="hist-export-csv" class="btn admin-only" style="display:none" onclick="exportCSVHistRV()" title="Exporte la liste affichée">⬇ Export CSV</button>
     </div>
     <div class="form-card" style="padding:8px 12px;margin-bottom:12px">
       <div style="display:flex;gap:6px 8px;flex-wrap:wrap;align-items:center">
@@ -2950,6 +2960,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
           <tbody id="hist-tbody"></tbody>
         </table>
       </div>
+      <div id="hist-plus" style="text-align:center;margin:10px 0"></div>
     </div>
   </div>
 </div>
@@ -8251,7 +8262,7 @@ const AIDE_CONTENU = {
         <li>💧 / 🚿 <b>Après l'enregistrement d'une maintenance</b> : si « AdBlue fait » ou « Car Wash fait » n'est pas coché, une fenêtre le rappelle (la maintenance est déjà enregistrée) : « ✅ Oui, enregistrer… » ouvre l'onglet AdBlue ou Car Wash avec le véhicule choisi, « Non, plus tard » ferme simplement la fenêtre. Les cases « Moteur » et « Mouches » ne déclenchent aucun rappel.</li>
         <li>📋 <b>Maintenances enregistrées</b> (onglet Maintenance) : sur smartphone, chaque maintenance s'affiche sous forme de <b>carte</b> (une ligne par contrôle, les champs vides sont masqués) pour que rien ne soit coupé ; sur PC, le tableau garde ses colonnes. L'en-tête du tableau n'est plus « collé » en haut de l'écran : il pouvait recouvrir les premières lignes. La « Progression du tour » compte une maintenance pour la tournée à laquelle elle appartient (celle de septembre datée du 03/10 reste septembre).</li>
         <li>🔄 <b>Mise à jour de l'app</b> : quand une nouvelle version est publiée, une fenêtre « Une nouvelle version est disponible » propose « Mettre à jour maintenant » ou « Plus tard » (un bandeau reste alors affiché en bas). Le contrôle se fait à l'ouverture, au retour dans l'app et toutes les 5 minutes. Pour vérifier à la demande, appuyez sur le <b>numéro de version</b> en haut de l'écran.</li>
-        <li>📋 <b>Historique des RV</b> (onglet « Rendez-Vous », en bas de page) : par défaut tous les RV (planifiés en premier) ; choisissez la période avec les menus <b>Année / Mois</b> et les flèches ‹ › pour avancer ou reculer. Cochez les <b>véhicules</b> à afficher (« Tout cocher / Tout décocher »), filtrez par statut (planifiés, effectués, annulés, urgents, maintenances) et choisissez la présentation : liste simple, regroupement <b>par mois</b> ou <b>par véhicule</b> (avec le nombre de RV de chaque groupe). Le bouton <b>🖨 Imprimer</b> imprime exactement la liste affichée (sans les boutons d'action), avec la période et les véhicules choisis en en-tête.</li>
+        <li>📋 <b>Historique des RV</b> (onglet « Rendez-Vous », en bas de page) : par défaut la vue <b>« 🕒 À venir et récents »</b> : tous les RV planifiés + ceux des 60 derniers jours (les planifiés en premier). Le menu <b>Période</b> permet de passer à « Ce mois », « Mois précédent », « Cette année », « Année précédente », « Tout l'historique » ou « Choisir un mois… » (menus Année / Mois et flèches ‹ › pour avancer ou reculer). La liste affiche <b>25 lignes</b> à la fois : le bouton « Voir les 25 suivantes (restent N) » affiche la suite. Le champ <b>🔍 Rechercher</b> filtre sur le véhicule, le garage, le type et les notes. Les nombres entre parenthèses dans la liste des statuts (ex. « 🚨 Interventions urgentes (4) ») indiquent combien de RV correspondent à la période, aux véhicules et à la recherche en cours. En « Regrouper par mois », les mois de plus de 12 mois sont <b>repliés</b> (« ▸ Octobre 2025 — 6 RV ») : cliquez sur la ligne du mois pour la déplier. Cochez les <b>véhicules</b> à afficher (« Tout cocher / Tout décocher »), filtrez par statut (planifiés, effectués, annulés, urgents, maintenances) et choisissez la présentation : liste simple, regroupement <b>par mois</b> ou <b>par véhicule</b> (avec le nombre de RV de chaque groupe). Le bouton <b>🖨 Imprimer</b> et l'<b>Export CSV</b> (administrateurs) reprennent la sélection affichée (période, véhicules, statut, recherche) en entier, sans la limite de 25 lignes ni les mois repliés.</li>
         <li>🧹 <b>RV en double</b> : si deux RV identiques (même véhicule, type, date, heure, garage et statut) existent, un bandeau jaune apparaît au-dessus de la liste. <b>Cliquez sur le bandeau</b> (ou « 🔍 Voir les doublons ») : chaque groupe est détaillé (l'exemplaire le plus complet, ou celui qui porte une permutation de pneus, est « gardé ») et vous pouvez, par groupe, « 🧹 Fusionner » (garde un seul RV en reprenant les infos manquantes des autres), ou ✏️ modifier / 🗑 supprimer un exemplaire à la main. « Tout fusionner » règle tous les groupes d'un coup.</li>
         <li>🔧 Sur un RV « Entretien garage » déjà <b>effectué</b>, le bouton 🔧 rouvre la fenêtre km / date pour mettre à jour la fiche du véhicule (dernier entretien et prochain entretien) après coup.</li>
         <li>🟠 / bandeau rouge « Vos dernières modifications ne sont PAS enregistrées dans le cloud » : l'envoi vers le cloud n'a pas été confirmé (réseau lent ou coupé, ou refus). Ne fermez pas l'app : appuyez sur « 🔄 Réessayer » (nouvel essai aussi automatique au retour du réseau). Il disparaît dès que le cloud confirme ; vérifiez ensuite sur un autre appareil.</li>
@@ -17769,7 +17780,13 @@ function estVehHist(vehId) {
   return cbs.every(c => c.checked);
 }
 function majPeriodeHist() {
+  const sp = document.getElementById('hist-periode');
   const sa = document.getElementById('hist-annee'), sm = document.getElementById('hist-mois');
+  if (sp && sp.value === 'choisir' && sa && sm && !sa.value) {
+    const now = new Date();
+    if (![...sa.options].some(o => o.value === String(now.getFullYear()))) initFiltresHistRV();
+    sa.value = String(now.getFullYear()); sm.disabled = false; sm.value = String(now.getMonth() + 1);
+  }
   if (sm) { sm.disabled = !(sa && sa.value); if (sm.disabled) sm.value = ''; }
   renderHistorique();
 }
@@ -17787,25 +17804,41 @@ function naviguerPeriodeHist(delta) {
   sa.value = String(a); if (m) sm.value = String(m);
   renderHistorique();
 }
-/* Bornes (AAAA-MM-JJ, incluses) = période choisie + champs « Du / Au » de la vue maintenances */
+/* Bornes (AAAA-MM-JJ, incluses) = période choisie + champs « Du / Au » de la vue maintenances.
+   « recents » = 60 derniers jours + tout l'avenir (les planifiés plus anciens restent affichés, voir rvHistBase). */
 function bornesHistRV() {
-  const a = document.getElementById('hist-annee')?.value || '';
-  const m = document.getElementById('hist-mois')?.value || '';
+  const per = document.getElementById('hist-periode')?.value || 'recents';
+  const now = new Date(), an = now.getFullYear(), mo = now.getMonth();
+  const ymd = (y, m, j) => toLocalYMD(new Date(y, m, j));
+  const fmois = (y, m) => ({ debut: ymd(y, m, 1), fin: ymd(y, m + 1, 0), libelle: MOIS_HIST[((m % 12) + 12) % 12] + ' ' + new Date(y, m, 1).getFullYear() });
   let debut = '', fin = '', libelle = 'toutes périodes';
-  if (a) {
-    if (m) { const mm = String(m).padStart(2, '0'); debut = a + '-' + mm + '-01'; fin = a + '-' + mm + '-31'; libelle = MOIS_HIST[parseInt(m, 10) - 1] + ' ' + a; }
-    else { debut = a + '-01-01'; fin = a + '-12-31'; libelle = 'année ' + a; }
+  if (per === 'recents') { debut = ymd(an, mo, now.getDate() - 60); libelle = 'à venir et récents (60 derniers jours + planifiés)'; }
+  else if (per === 'mois') ({ debut, fin, libelle } = fmois(an, mo));
+  else if (per === 'mois_prec') ({ debut, fin, libelle } = fmois(an, mo - 1));
+  else if (per === 'annee') { debut = an + '-01-01'; fin = an + '-12-31'; libelle = 'année ' + an; }
+  else if (per === 'annee_prec') { debut = (an - 1) + '-01-01'; fin = (an - 1) + '-12-31'; libelle = 'année ' + (an - 1); }
+  else if (per === 'choisir') {
+    const a = document.getElementById('hist-annee')?.value || '';
+    const m = document.getElementById('hist-mois')?.value || '';
+    if (a) {
+      if (m) { const mm = String(m).padStart(2, '0'); debut = a + '-' + mm + '-01'; fin = a + '-' + mm + '-31'; libelle = MOIS_HIST[parseInt(m, 10) - 1] + ' ' + a; }
+      else { debut = a + '-01-01'; fin = a + '-12-31'; libelle = 'année ' + a; }
+    }
   }
   const d1 = document.getElementById('hist-date-debut')?.value || '', d2 = document.getElementById('hist-date-fin')?.value || '';
   if (d1 && d1 > debut) debut = d1;
   if (d2 && (!fin || d2 < fin)) fin = d2;
-  return { debut, fin, libelle };
+  return { debut, fin, libelle, recents: per === 'recents' };
 }
 
-/* RV filtrés (période, véhicules cochés, statut) et triés : planifiés d'abord (par date), puis urgents, puis les plus récents */
-function rvHistFiltres() {
-  const filterType = document.getElementById('hist-filter-type')?.value || '';
+/* Texte sans accents ni majuscules (recherche) */
+function normRechHist(t) { return String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+/* RV filtrés par période, véhicules cochés et recherche (PAS par statut) : sert aux compteurs et à la liste.
+   En « À venir et récents », tous les planifiés restent affichés même s'ils sont plus anciens que 60 jours. */
+function rvHistBase() {
   const b = bornesHistRV();
+  const mots = normRechHist(document.getElementById('hist-recherche')?.value || '').split(/\s+/).filter(Boolean);
   const idsRV = new Set(rendezvous.map(r => String(r.id)));
   const ctFallback = ctEvents
     .filter(c => !idsRV.has(String(c.id)))
@@ -17813,15 +17846,30 @@ function rvHistFiltres() {
       id: c.id, vehId: c.vehId, type: c.type || 'ct', date: c.date, heure: c.heure || '',
       garage: c.result || c.garage || '', km: c.km || '', notes: c.rem || c.notes || '', statut: 'effectue',
     }));
-  return [...rendezvous, ...ctFallback]
+  return [...rendezvous, ...ctFallback].filter(r => {
+    if (!estVehHist(r.vehId)) return false;
+    const d = r.date || '';
+    const garder = b.recents && r.statut === 'planifie';
+    if (!garder && b.debut && d < b.debut) return false;
+    if (!garder && b.fin   && d > b.fin)   return false;
+    if (b.recents && b.fin && d > b.fin) return false;
+    if (mots.length) {
+      const v = vehicules.find(x => x.id === r.vehId);
+      const foin = normRechHist([v ? v.marque + ' ' + v.immat + ' ' + (v.modele || '') : r.vehId, r.garage, libelleRV(r), RV_TYPES[r.type] || r.type, r.notes].join(' '));
+      if (!mots.every(m => foin.includes(m))) return false;
+    }
+    return true;
+  });
+}
+/* RV affichés (base + statut) et triés : planifiés d'abord (par date), puis urgents, puis les plus récents */
+function rvHistFiltres() {
+  const filterType = document.getElementById('hist-filter-type')?.value || '';
+  return rvHistBase()
     .filter(r => {
       if (filterType === 'urgent'   && !r.urgent)               return false;
       if (filterType === 'planifie' && r.statut !== 'planifie') return false;
       if (filterType === 'effectue' && r.statut !== 'effectue') return false;
       if (filterType === 'annule'   && r.statut !== 'annule')   return false;
-      if (!estVehHist(r.vehId))                                  return false;
-      if (b.debut && (r.date || '') < b.debut)                   return false;
-      if (b.fin   && (r.date || '') > b.fin)                     return false;
       return true;
     })
     .sort((a, c) => {
@@ -17832,13 +17880,28 @@ function rvHistFiltres() {
       return (c.date || '').localeCompare(a.date || '');
     });
 }
+/* Compteurs dans la liste des statuts (selon période, véhicules et recherche en cours) */
+function majCompteursTypeHist() {
+  const sel = document.getElementById('hist-filter-type'); if (!sel) return;
+  const base = rvHistBase();
+  const b = bornesHistRV();
+  const nb = {
+    '': base.length,
+    urgent: base.filter(r => r.urgent).length,
+    planifie: base.filter(r => r.statut === 'planifie').length,
+    effectue: base.filter(r => r.statut === 'effectue').length,
+    annule: base.filter(r => r.statut === 'annule').length,
+    maintenance: maintenances.filter(m => estVehHist(m.vehId) && (!b.debut || m.date >= b.debut) && (!b.fin || m.date <= b.fin)).length,
+  };
+  [...sel.options].forEach(o => { o.textContent = (o.dataset.lbl || o.textContent) + ' (' + nb[o.value] + ')'; });
+}
 /* Découpe en groupes selon la présentation choisie : [{titre, liste}] (un seul groupe sans titre en liste simple) */
 function groupesHistRV(rows, regroupe) {
   const nomVeh = id => { const v = vehicules.find(x => x.id === id); return v ? v.marque + ' ' + v.immat : id; };
   if (regroupe === 'mois') {
     const g = new Map();
     rows.forEach(r => { const k = String(r.date || '').slice(0, 7); if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
-    return [...g.keys()].sort().reverse().map(k => { const [a, m] = k.split('-'); return { titre: '📅 ' + (MOIS_HIST[parseInt(m, 10) - 1] || m) + ' ' + a, liste: g.get(k) }; });
+    return [...g.keys()].sort().reverse().map(k => { const [a, m] = k.split('-'); return { cle: k, titre: '📅 ' + (MOIS_HIST[parseInt(m, 10) - 1] || m) + ' ' + a, liste: g.get(k) }; });
   }
   if (regroupe === 'veh') {
     const g = new Map();
@@ -17854,16 +17917,37 @@ function sousTotalHistRV(liste) {
   return liste.length + ' RV (' + c.effectue + ' effectué' + (c.effectue > 1 ? 's' : '') + ', ' + c.planifie + ' planifié' + (c.planifie > 1 ? 's' : '') + ', ' + c.annule + ' annulé' + (c.annule > 1 ? 's' : '') + ')';
 }
 
+const HIST_PAGE = 25;
+let _histLimite = HIST_PAGE, _histSig = '';
+const _histMoisOuverts = new Set();
+function voirPlusHist() { _histLimite += HIST_PAGE; renderHistorique(); }
+function toggleMoisHist(k) { if (_histMoisOuverts.has(k)) _histMoisOuverts.delete(k); else _histMoisOuverts.add(k); renderHistorique(); }
+/* Un mois est replié par défaut s'il date de plus de 12 mois (mode « Regrouper par mois ») */
+function moisHistAncien(cle) {
+  if (!cle) return false;
+  const d = new Date(); return cle < toLocalYMD(new Date(d.getFullYear(), d.getMonth() - 12, 1)).slice(0, 7);
+}
+function moisHistReplie(cle) { return moisHistAncien(cle) && !_histMoisOuverts.has(cle); }
+
 function renderHistorique() {
   if (!document.getElementById('hist-tbody')) return;
   initFiltresHistRV();
   try { afficherDoublonsRV(); } catch (e) {}
+  const per = document.getElementById('hist-periode')?.value || 'recents';
+  const box = document.getElementById('hist-choix-mois'); if (box) box.style.display = per === 'choisir' ? 'flex' : 'none';
   const filterType = document.getElementById('hist-filter-type')?.value || '';
   const bornes     = bornesHistRV();
   const regroupe   = document.getElementById('hist-regroupe')?.value || 'liste';
+  // un changement de filtre repart de la première page
+  const sig = [per, document.getElementById('hist-annee')?.value, document.getElementById('hist-mois')?.value, filterType, regroupe,
+    document.getElementById('hist-recherche')?.value, document.getElementById('hist-date-debut')?.value, document.getElementById('hist-date-fin')?.value,
+    [...document.querySelectorAll('.hist-veh-cb')].map(c => c.checked ? 1 : 0).join('')].join('|');
+  if (sig !== _histSig) { _histSig = sig; _histLimite = HIST_PAGE; }
+  try { majCompteursTypeHist(); } catch (e) {}
 
   const maintDetail = document.getElementById('hist-maint-detail');
   const tableView   = document.getElementById('hist-table-view');
+  const plus = document.getElementById('hist-plus'); if (plus) plus.innerHTML = '';
   const csv = document.getElementById('hist-export-csv');
   if (csv) csv.style.display = userIsAdmin() ? '' : 'none';
   if (filterType === 'maintenance') {
@@ -17877,20 +17961,39 @@ function renderHistorique() {
   if (tableView)   tableView.style.display   = '';
 
   const rows = rvHistFiltres();
-  const resume = document.getElementById('hist-resume');
-  if (resume) resume.textContent = 'Période : ' + bornes.libelle + ' — ' + rows.length + ' RV' + (document.querySelectorAll('.hist-veh-cb:checked').length ? '' : ' (aucun véhicule coché)');
-
-  let html = '';
+  const rech = (document.getElementById('hist-recherche')?.value || '').trim();
+  let html = '', affiches = 0, total = 0;
   if (!rows.length) {
     html = '<tr><td colspan="7" style="text-align:center;color:var(--texte-sec);padding:20px">Aucun RV trouvé</td></tr>';
   } else {
-    groupesHistRV(rows, regroupe).forEach(g => {
-      if (g.titre) html += '<tr class="hist-groupe"><td colspan="7" style="background:var(--gris-clair,#f1f3f5);font-weight:700;font-size:13px;padding:8px 10px">'
-        + echapperHtml(g.titre) + ' <span style="font-weight:400;font-size:12px;color:var(--texte-sec)">— ' + sousTotalHistRV(g.liste) + '</span></td></tr>';
-      html += g.liste.map(ligneRVHtml).join('');
+    // lignes affichables (hors mois repliés), tronquées à _histLimite ; les en-têtes de groupe gardent le sous-total complet
+    const groupes = groupesHistRV(rows, regroupe).map(g => ({ g, replie: regroupe === 'mois' && moisHistReplie(g.cle) }));
+    total = groupes.reduce((n, x) => n + (x.replie ? 0 : x.g.liste.length), 0);
+    let reste = _histLimite;
+    groupes.forEach(({ g, replie }) => {
+      if (g.titre) {
+        const cliquable = regroupe === 'mois' && moisHistAncien(g.cle);
+        if (!replie && reste <= 0) return;
+        html += '<tr class="hist-groupe"' + (cliquable ? ' onclick="toggleMoisHist(\'' + g.cle + '\')" style="cursor:pointer"' : '') + '><td colspan="7" style="background:var(--gris-clair,#f1f3f5);font-weight:700;font-size:13px;padding:8px 10px">'
+          + (cliquable ? (replie ? '▸ ' : '▾ ') : '') + echapperHtml(g.titre) + ' <span style="font-weight:400;font-size:12px;color:var(--texte-sec)">— '
+          + (replie ? g.liste.length + ' RV (cliquer pour déplier)' : sousTotalHistRV(g.liste)) + '</span></td></tr>';
+      }
+      if (replie) return;
+      const part = g.liste.slice(0, Math.max(0, reste));
+      reste -= part.length; affiches += part.length;
+      html += part.map(ligneRVHtml).join('');
     });
   }
+  const resume = document.getElementById('hist-resume');
+  if (resume) resume.textContent = 'Période : ' + bornes.libelle + (rech ? ' — recherche « ' + rech + ' »' : '') + ' — ' + rows.length + ' RV'
+    + (rows.length > total && regroupe === 'mois' ? ' (dont ' + (rows.length - total) + ' dans des mois repliés)' : '')
+    + (affiches < total ? ' (' + affiches + ' affichés)' : '')
+    + (document.querySelectorAll('.hist-veh-cb:checked').length ? '' : ' (aucun véhicule coché)');
   document.getElementById('hist-tbody').innerHTML = html;
+  if (plus && affiches < total) {
+    const n = total - affiches;
+    plus.innerHTML = '<button class="btn" onclick="voirPlusHist()">Voir ' + (n >= HIST_PAGE ? 'les ' + HIST_PAGE + ' suivantes' : 'les ' + n + ' dernières') + ' (restent ' + n + ')</button>';
+  }
 }
 
 /* 🖨 Impression de la liste affichée (période, véhicules et présentation choisis ; sans boutons) */
@@ -17904,13 +18007,15 @@ function imprimerHistoriqueRV() {
   const cochees = cbs.filter(c => c.checked);
   const libVeh = !cbs.length || cochees.length === cbs.length ? 'tous les véhicules'
     : cochees.map(c => { const v = vehicules.find(x => x.id === c.value); return v ? v.immat : c.value; }).join(', ') || 'aucun véhicule';
+  const rechImp = (document.getElementById('hist-recherche')?.value || '').trim();
   const date = new Date().toLocaleDateString('fr-BE', { day: '2-digit', month: 'long', year: 'numeric' });
   const css = '<style>body{font-family:Arial,sans-serif;font-size:12px;padding:16px;color:#111}h1{font-size:18px;margin:0 0 4px}'
     + '.sub{color:#555;margin-bottom:12px;font-size:11px}table{width:100%;border-collapse:collapse}'
     + 'th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#eee}'
     + 'tr.g td{background:#f1f3f5;font-weight:bold}tr{page-break-inside:avoid}@media print{button{display:none}}</style>';
   const entete = '<h1>🚑 MCR Opont — Historique des RV</h1><div class="sub">Période : ' + echapperHtml(bornes.libelle)
-    + ' — ' + echapperHtml(libType) + ' — ' + echapperHtml(libVeh) + ' — Imprimé le ' + echapperHtml(date) + '</div>';
+    + ' — ' + echapperHtml(libType.replace(/ \(\d+\)$/, '')) + ' — ' + echapperHtml(libVeh)
+    + (rechImp ? ' — recherche « ' + echapperHtml(rechImp) + ' »' : '') + ' — Imprimé le ' + echapperHtml(date) + '</div>';
   let corps = '';
   if (filterType === 'maintenance') {
     corps = document.getElementById('hist-maint-cards')?.innerHTML || '';
@@ -18299,6 +18404,17 @@ function saveEditHist() {
 // ============================================================
 // EXPORT
 // ============================================================
+/* Export CSV de la liste affichée dans l'historique (mêmes filtres que l'écran et l'impression) */
+function exportCSVHistRV() {
+  if ((document.getElementById('hist-filter-type')?.value || '') === 'maintenance') { exportCSV(); return; }
+  const lblSt = r => r.statut === 'planifie' ? 'Planifié' : r.statut === 'effectue' ? (r.urgent ? 'Urgent' : 'Effectué') : (r.reporteAu ? 'Reporté au ' + r.reporteAu : 'Annulé');
+  const rows = [['Date','Heure','Véhicule','Type','Garage','Km','Notes','Statut']];
+  rvHistFiltres().forEach(r => {
+    const v = vehicules.find(x => x.id === r.vehId);
+    rows.push([r.date || '', r.heure || '', v ? v.marque + ' ' + v.immat : r.vehId, libelleRV(r), r.garage || '', r.km || '', r.notes || '', lblSt(r)]);
+  });
+  downloadCSV(rows, 'MCR_historique_RV.csv');
+}
 function exportCSV() {
   const rows = [['Date','Véhicule','Type','Kilomètres','Détails']];
   maintenances.forEach(m => {
@@ -19399,7 +19515,7 @@ function toast(msg) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261204.2030';
+const APP_VERSION = '261208.0958';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
