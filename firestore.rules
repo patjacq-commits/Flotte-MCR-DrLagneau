@@ -6,11 +6,21 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // AJOUTÉ (15/12) : raccourci vers le document "roles" du compte connecté
+    // (utilisé par les nouvelles vérifications ci-dessous).
+    function monDoc() {
+      return get(/databases/$(database)/documents/roles/$(request.auth.uid)).data;
+    }
+
+    // MODIFIÉ (15/12) : liste BLANCHE au lieu d'une liste noire. Avant, tout
+    // statut autre que 'en_attente' / 'suspendu' valait approbation — un
+    // statut inattendu (faute de frappe, futur statut) aurait ouvert l'accès.
+    // Désormais seul 'actif' donne accès. Vérifié sur tout l'historique de
+    // l'app : elle n'a jamais écrit que 'actif', 'en_attente' et 'suspendu'.
     function isApprouve() {
       return isAuth()
           && exists(/databases/$(database)/documents/roles/$(request.auth.uid))
-          && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.statut != 'en_attente'
-          && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.statut != 'suspendu';
+          && get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.get('statut', '') == 'actif';
     }
 
     function isAdmin() {
@@ -44,9 +54,12 @@ service cloud.firestore {
     }
 
     match /adblues/{docId} {
+      // Saisie réservée à l'admin/superadmin depuis le 28/09 — les
+      // chauffeurs ne signalent plus eux-mêmes un plein d'AdBlue (retiré
+      // de l'onglet AdBlue), mais gardent la lecture (badge, fiche véhicule).
+      // Confirmé le 15/12 : Angélique (admin) ET Patrick gardent la saisie.
       allow read: if isApprouve();
-      allow create: if isApprouve();
-      allow update, delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
     match /carwashes/{docId} {
@@ -56,7 +69,29 @@ service cloud.firestore {
 
     match /messagesChauf/{docId} {
       allow read: if isApprouve();
-      allow create: if isApprouve();
+      // AJOUTÉ (07/10) : limites de forme. Un compte approuvé pouvait créer
+      // un nombre illimité de signalements de taille arbitraire, au nom de
+      // n'importe qui. Désormais : le message est à SON uid, non lu, sans
+      // réponses, de taille raisonnable, 5 photos max, au plus 30 anomalies.
+      // Les admins (saveAll) passent par la règle "update" ci-dessous.
+      // AJOUTÉ (09/10) : le champ « auteur » doit être le nom du compte (un chauffeur ne peut plus
+      // signer un signalement au nom d'un collègue). Si le compte n'a pas de nom enregistré, on ne bloque pas.
+      // AJOUTÉ (15/12) : liste fermée des champs — exactement ceux qu'écrit
+      // envoyerMsgChauf() (msgRec), rien d'autre.
+      allow create: if isApprouve()
+                    && (isAdmin() || (
+                         request.resource.data.uid == request.auth.uid
+                         && request.resource.data.auteur == get(/databases/$(database)/documents/roles/$(request.auth.uid)).data.get('nom', request.resource.data.auteur)
+                         && request.resource.data.statut == 'nonlu'
+                         && request.resource.data.reponses.size() == 0
+                         && request.resource.data.msg is string
+                         && request.resource.data.msg.size() <= 6000
+                         && request.resource.data.photosData.size() <= 5
+                         && request.resource.data.anomalies.size() <= 30
+                         && request.resource.data.keys().hasOnly(
+                              ['id', 'vehId', 'auteur', 'uid', 'msg', 'categorie',
+                               'anomalies', 'date', 'priorite', 'statut', 'reponses',
+                               'nbPhotos', 'photosData'])));
       allow update, delete: if isAdmin();
     }
 
@@ -77,16 +112,54 @@ service cloud.firestore {
 
     match /roles/{userId} {
       allow read: if isAuth() && (request.auth.uid == userId || isAdmin());
-      allow create: if isAuth() && request.auth.uid == userId;
+      // CORRIGÉ (04/10) : la création d'un doc "roles" était ouverte à
+      // tout utilisateur authentifié SANS contrainte sur son contenu —
+      // n'importe qui pouvait donc créer son propre document avec
+      // role:'superadmin', statut:'actif' directement via le SDK Firestore
+      // (ex. depuis la console du navigateur), en contournant totalement
+      // sInscrire() et le workflow d'approbation. Un compte qui se crée
+      // lui-même son doc (sInscrire, ou creerCompteChaufeur qui se
+      // reconnecte temporairement comme le nouveau compte) ne peut
+      // désormais le faire qu'avec role:'chauffeur', et sans statut
+      // 'actif' — soit statut:'en_attente' (sInscrire), soit sans champ
+      // statut du tout (creerCompteChaufeur, où Patrick, authentifié
+      // temporairement comme le nouveau compte via
+      // createUserWithEmailAndPassword, ne l'envoie pas). La seule
+      // promotion possible (admin, superadmin, statut 'actif'/'suspendu')
+      // passe par la règle "update" ci-dessous, réservée au superadmin.
+      allow create: if isAuth() && request.auth.uid == userId
+                    && request.resource.data.role == 'chauffeur'
+                    && (!('statut' in request.resource.data)
+                        || request.resource.data.statut == 'en_attente');
+      // "derniere_connexion" ajouté le 29/09 : chaque connexion (même
+      // chauffeur/admin non-superadmin) l'écrit sur son propre document —
+      // sans ce champ dans la liste autorisée, cette écriture était
+      // rejetée, ce qui empêchait aussi (bug applicatif corrigé côté app)
+      // la mise à jour de leur présence "en ligne".
       allow update: if isSuperAdmin()
                     || (isAuth() && request.auth.uid == userId
                         && request.resource.data.diff(resource.data).affectedKeys()
-                           .hasOnly(['telephone', 'lastSeen']));
+                           .hasOnly(['telephone', 'lastSeen', 'derniere_connexion']));
       allow delete: if isSuperAdmin();
     }
 
     match /sessions/{docId} {
-      allow read, write: if isAuth();
+      // CORRIGÉ (05/10) : lecture ET écriture étaient ouvertes à tout
+      // compte authentifié (même en attente/suspendu) sur TOUS les
+      // documents — n'importe qui pouvait lire la présence de tous les
+      // comptes (noms, emails, rôles, heures de connexion) ou falsifier la
+      // session d'un autre. Or l'app n'écrit jamais que sur SON propre
+      // document (sessions/{uid}: connexion, heartbeat, déconnexion) et ne
+      // lit la collection entière que depuis l'interface superadmin
+      // (carte "Comptes" du tableau de bord + page "Comptes").
+      // AJOUTÉ (15/12) : les champs "uid" et "role" éventuellement écrits
+      // doivent être les vrais (un chauffeur ne peut plus s'afficher
+      // "superadmin" dans la liste des connectés).
+      allow read: if isSuperAdmin();
+      allow create, update: if isApprouve() && request.auth.uid == docId
+                            && request.resource.data.get('uid', docId) == docId
+                            && request.resource.data.get('role', monDoc().role) == monDoc().role;
+      allow delete: if isSuperAdmin();
     }
 
     match /config/{docId} {
@@ -96,19 +169,68 @@ service cloud.firestore {
 
     match /historique/{docId} {
       allow read: if isAdmin();
-      allow create: if isApprouve();
+      // CORRIGÉ (05/10) : la création était ouverte à tout compte approuvé
+      // sans contrainte — un chauffeur pouvait donc forger des entrées du
+      // journal d'audit au nom de quelqu'un d'autre. logAction() n'écrit
+      // que ces champs, avec uid = l'utilisateur connecté : on l'impose.
+      // AJOUTÉ (15/12) : "role" doit être le vrai rôle du compte, et "nom"
+      // son nom enregistré (même logique que « auteur » de messagesChauf :
+      // si le compte n'a pas de nom enregistré, on ne bloque pas).
+      allow create: if isApprouve()
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(
+                         ['id', 'date', 'uid', 'nom', 'role', 'action',
+                          'collection', 'description', 'avant', 'apres'])
+                    && request.resource.data.get('role', monDoc().role) == monDoc().role
+                    && request.resource.data.get('nom', '') == monDoc().get('nom', request.resource.data.get('nom', ''));
       allow update, delete: if isSuperAdmin();
     }
 
     match /mail/{docId} {
       allow read: if isAdmin();
-      allow create: if isApprouve();
+      // CORRIGÉ (04/10) : la création était ouverte à tout utilisateur
+      // approuvé (donc un simple chauffeur) SANS contrainte sur le
+      // contenu. Or cette collection est lue par l'extension Firebase
+      // "Trigger Email" (si installée), qui envoie réellement l'email
+      // décrit par chaque document créé. N'importe quel compte chauffeur
+      // aurait donc pu l'utiliser comme relais pour envoyer un email
+      // arbitraire (phishing, usurpation) vers n'importe quel destinataire.
+      // L'app n'utilise cette collection que pour UN seul usage légitime
+      // (notification de signalement envoyée à Patrick, voir le code —
+      // "to: SUPERADMIN_EMAIL"), donc on verrouille désormais "to" sur
+      // cette adresse fixe et on limite les champs autorisés.
+      // AJOUTÉ (15/12) : sujet et contenu doivent être du texte de taille
+      // raisonnable (le message du chauffeur fait au plus 6000 caractères ;
+      // 50 000 laisse la marge de l'échappement HTML).
+      allow create: if isApprouve()
+                    && request.resource.data.to == 'patrick1.jacquemin@volontaires.croix-rouge.be'
+                    && request.resource.data.keys().hasOnly(['to', 'message'])
+                    && request.resource.data.message.keys().hasOnly(['subject', 'html'])
+                    && request.resource.data.message.subject is string
+                    && request.resource.data.message.subject.size() <= 300
+                    && request.resource.data.message.html is string
+                    && request.resource.data.message.html.size() <= 50000;
       allow update, delete: if isAdmin();
     }
 
     match /erreursApp/{docId} {
       allow read: if isSuperAdmin();
-      allow create: if isAuth();
+      // AJOUTÉ (07/10) : seuls les champs écrits par l'app, avec les
+      // longueurs qu'elle respecte déjà (message 500, stack 1000), et le
+      // compte doit être approuvé (plus n'importe quel compte connecté).
+      // AJOUTÉ (15/12) : "uid" est soit vide (erreur avant chargement du
+      // profil), soit celui du compte connecté.
+      allow create: if isApprouve()
+                    && request.resource.data.keys().hasOnly(
+                         ['message', 'source', 'ligne', 'colonne', 'stack',
+                          'date', 'url', 'uid', 'nom'])
+                    && request.resource.data.message is string
+                    && request.resource.data.message.size() <= 600
+                    && (!('stack' in request.resource.data)
+                        || (request.resource.data.stack is string
+                            && request.resource.data.stack.size() <= 1100))
+                    && (request.resource.data.get('uid', null) == null
+                        || request.resource.data.uid == request.auth.uid);
       allow update, delete: if isSuperAdmin();
     }
 
@@ -118,8 +240,28 @@ service cloud.firestore {
       // (même logique que messagesChauf) — seule l'interface restreint
       // l'usage au rôle chauffeur.
       allow read: if isSuperAdmin() || (isAuth() && resource.data.uid == request.auth.uid);
-      allow create: if isApprouve();
-      allow update, delete: if isSuperAdmin();
+      // AJOUTÉ (07/10) : le message est à SON uid, texte limité à 2000
+      // caractères (le champ de l'app l'est aussi), non lu, sans réponses.
+      // AJOUTÉ (15/12) : liste fermée des champs (ceux d'envoyerSuggestion())
+      // et « auteur » = nom du compte (comme messagesChauf).
+      allow create: if isApprouve()
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.texte is string
+                    && request.resource.data.texte.size() <= 2000
+                    && request.resource.data.statut == 'nonlu'
+                    && request.resource.data.reponses.size() == 0
+                    && request.resource.data.keys().hasOnly(
+                         ['id', 'uid', 'auteur', 'texte', 'date', 'statut', 'luLe', 'reponses'])
+                    && request.resource.data.get('auteur', '') == monDoc().get('nom', request.resource.data.get('auteur', ''));
+      // MODIFIÉ (08/12) : le superadmin modifie tout (réponses, archivage) ;
+      // un chauffeur peut seulement MASQUER ou RETIRER ses propres messages
+      // (champs « masque », « masqueLe », « retireChauf », « retireChaufLe »).
+      allow update: if isSuperAdmin()
+                    || (isAuth() && resource.data.uid == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys()
+                           .hasOnly(['masque', 'masqueLe', 'retireChauf', 'retireChaufLe']));
+      // Seul le superadmin supprime (le chauffeur masque ou retire, il ne supprime pas).
+      allow delete: if isSuperAdmin();
     }
 
     match /commentairesGarage/{docId} {
@@ -129,6 +271,48 @@ service cloud.firestore {
       // admins.
       allow read: if isApprouve();
       allow create, update, delete: if isAdmin();
+    }
+
+    match /remplacementsPneu/{docId} {
+      // Remplacement ponctuel d'UN SEUL pneu (crevaison, accident, éventré)
+      // — volontairement une collection séparée de "permutations" (qui ne
+      // désigne que le changement complet du train été/hiver), pour ne
+      // jamais fausser le suivi de permutation existant.
+      allow read: if isApprouve();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /rappelsPerso/{docId} {
+      // Rappels personnels libres créés par Patrick ou Angélique (ex: "RV
+      // garage Albert avant le 08/11 pour préchauffage + plaquettes"),
+      // intégrés au popup de rappels au démarrage aux côtés des CT,
+      // entretiens et commandes pneus.
+      allow read: if isApprouve();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /journalVehicule/{docId} {
+      // AJOUTÉ (10/10) : journal du véhicule (notes datées : voyant, incident…,
+      // avec suivi « à suivre / réglé » et photo réduite en base64). Réservé aux
+      // admins en lecture ET en écriture : les chauffeurs n'y ont jamais accès.
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /signatures/{userId} {
+      // AJOUTÉ (11/10) : signature manuscrite (PNG réduit en base64) apposée sur le
+      // bon de commande CT. Chaque admin ne lit/écrit QUE la sienne ; chauffeurs : aucun accès.
+      allow read, delete: if isAdmin() && request.auth.uid == userId;
+      allow create, update: if isAdmin() && request.auth.uid == userId
+          && request.resource.data.png is string
+          && request.resource.data.png.size() < 300000;
+    }
+
+    match /commandesAdBlue/{docId} {
+      // Commandes de fûts AdBlue (200 L) — fournisseur, prix HTVA/TVAC,
+      // dates de commande/livraison. Réservé exclusivement à Patrick
+      // (superadmin) : ni Angélique (admin), ni les chauffeurs n'y ont
+      // accès, en lecture comme en écriture.
+      allow read, create, update, delete: if isSuperAdmin();
     }
 
     match /test/{docId} {
