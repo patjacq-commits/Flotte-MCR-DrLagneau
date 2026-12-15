@@ -458,7 +458,7 @@
 
         // Notification push immédiate si nouveau message non lu
         // (uniquement pour les admins, uniquement si l'app est en arrière-plan)
-        if (userIsAdmin() && Notification.permission === 'granted') {
+        if (userIsAdmin() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           const ancienIds = new Set(ancien.map(m => m.id));
           const nouveaux  = (d || []).filter(m => !ancienIds.has(m.id) && m.statut === 'nonlu');
           nouveaux.forEach(m => {
@@ -1793,7 +1793,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261215.0951</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261215.1027</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -6949,10 +6949,25 @@ function renderMessagesChauf() {
     // Priorité : photosData dans le message (anciens) > localStorage > Firestore async
     const photosSync = m.photosData?.length ? m.photosData : (photosLS[m.id] || []);
 
-    // RETIRÉ (15/12) : l'ancienne relecture depuis la collection
-    // "photos_msg" — aucune règle Firestore ne l'autorise (elle était
-    // toujours refusée en silence) et l'app n'y écrit plus depuis
-    // longtemps. Les photos viennent de photosData ou du localStorage.
+    // Charger depuis Firestore si aucune photo locale et nbPhotos > 0
+    if (!photosSync.length && m.nbPhotos > 0) {
+      db.collection('photos_msg').doc(String(m.id)).get()
+        .then(doc => {
+          if (!doc.exists) return;
+          const p = doc.data().photos || [];
+          if (!p.length) return;
+          // Mettre en cache localStorage
+          const pls = JSON.parse(localStorage.getItem('mcr_photos_msg') || '{}');
+          pls[m.id] = p;
+          localStorage.setItem('mcr_photos_msg', JSON.stringify(pls));
+          // Injecter dans le DOM sans tout redessiner
+          const el = document.getElementById('photos-msg-' + idSur(m.id));
+          if (el) el.innerHTML = p.map(ph =>
+            '<img src="' + echapperHtml(ph.data) + '" style="width:80px;height:60px;object-fit:cover;'
+            + 'border-radius:6px;border:1.5px solid var(--gris-bord);cursor:pointer;margin:2px"'
+            + ' onclick="window.open(this.src,\'_blank\')" />').join('');
+        }).catch(() => {});
+    }
 
     const photosHtml = photosSync.length
       ? '<div id="photos-msg-' + idSur(m.id) + '" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'
@@ -7826,13 +7841,11 @@ async function sendMessageChauf() {
       to: SUPERADMIN_EMAIL,
       message: {
         subject: (isUrgentMsg ? '🚨 [URGENT] ' : '📋 ') + 'Signalement — ' + vNom,
-        // CORRIGÉ (15/12) : tout le texte saisi est échappé — un « < » ou une
-        // balise tapée dans la note ne peut plus modifier le contenu de l'email.
-        html: '<p><strong>De :</strong> ' + echapperHtml(nom) + '<br>' +
-              '<strong>Véhicule :</strong> ' + echapperHtml(vNom) + '<br>' +
-              '<strong>Problème(s) :</strong> ' + echapperHtml(catLabel) + '<br>' +
-              '<strong>Date :</strong> ' + echapperHtml(dateStr) + '</p>' +
-              (note ? '<p>' + echapperHtml(note).replace(/\n/g, '<br>') + '</p>' : '') +
+        html: '<p><strong>De :</strong> ' + nom + '<br>' +
+              '<strong>Véhicule :</strong> ' + vNom + '<br>' +
+              '<strong>Problème(s) :</strong> ' + catLabel + '<br>' +
+              '<strong>Date :</strong> ' + dateStr + '</p>' +
+              (note ? '<p>' + note + '</p>' : '') +
               (photosCompressees.length ? '<p><em>📷 ' + photosCompressees.length + ' photo(s) — voir l\'app</em></p>' : '') +
               '<hr><p style="color:#999;font-size:12px">MCR Opont Flotte</p>'
       }
@@ -16241,7 +16254,7 @@ function sauvegarderRV() {
     `RV ${statut} : ${v?.immat||vehId} — ${RV_TYPES[type]||type} — ${formatDate(date)}`,
     { vehId, type, date, statut });
 
-  if (statut === 'planifie' && Notification.permission === 'granted') {
+  if (statut === 'planifie' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     // Vérifie si ce nouveau RV tombe déjà dans la fenêtre des 48h (rare mais possible)
     programmerTousLesRappels();
   }
@@ -19763,7 +19776,7 @@ function toast(msg, duree) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261215.0951';
+const APP_VERSION = '261215.1027';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
@@ -19890,7 +19903,7 @@ function verifierResumeQuotidien() {
 
 /* Déclencher immédiatement un résumé (test) */
 function envoyerResumeImmediat() {
-  if (!('serviceWorker' in navigator) || Notification.permission !== 'granted') {
+  if (!('serviceWorker' in navigator) || typeof Notification === 'undefined' || Notification.permission !== 'granted') {
     toast('❌ Notifications non autorisées.'); return;
   }
   const contenu = construireResumeQuotidien();
@@ -19954,7 +19967,7 @@ function updateStatutNotif() {
 
 /* Envoie une notification immédiate via le SW */
 function notifRV(rv, vehicule) {
-  if (!('serviceWorker' in navigator) || Notification.permission !== 'granted') return;
+  if (!('serviceWorker' in navigator) || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
   const typeLabel = libelleRV(rv);
   const heureStr  = rv.heure ? ` à ${rv.heure}` : '';
   const garageStr = rv.garage ? ` — ${rv.garage}` : '';
