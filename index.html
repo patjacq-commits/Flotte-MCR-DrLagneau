@@ -66,6 +66,9 @@
             url: window.location.href,
             uid: (window.currentUser && window.currentUser.uid) || null,
             nom: (window.currentUser && window.currentUser.nom) || null,
+            role: (window.currentUser && window.currentUser.role) || null,
+            version: (typeof APP_VERSION !== 'undefined' ? APP_VERSION : null),
+            appareil: String(navigator.userAgent || '').slice(0, 160),
           }).catch(() => {});
         }
       } catch(e) {}
@@ -406,7 +409,7 @@
     (window._fbUnsubs || []).forEach(u => { try { u(); } catch(e) {} });
     window._fbUnsubs = [];
     try { window._fb?.fbResetBaseline?.(); } catch(e) {}
-    try { window.arreterSurveillanceIdees?.(); window.majBadgeIdees?.(0); } catch(e) {}
+    try { window.arreterSurveillanceIdees?.(); window.majBadgeIdees?.(0); window.majBadgeErreurs?.([]); } catch(e) {}
     try { window.arreterPresenceNavbar?.(); } catch(e) {}
   };
   window.addEventListener('firebase-ready', () => {
@@ -526,6 +529,16 @@
         premier = false;
       }, e => console.warn('Firebase suggestionsChauf listen error:', e)));
       window.demarrerSurveillanceIdees?.();
+      // Erreurs techniques : bouton permanent dans le bandeau rouge + toast à chaque nouvelle erreur
+      let premierErr = true; const connuesErr = new Set();
+      window._fbUnsubs.push(db.collection('erreursApp').onSnapshot(snap => {
+        const liste = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const nouvelles = liste.filter(e => !connuesErr.has(e.id));
+        liste.forEach(e => connuesErr.add(e.id));
+        window.majBadgeErreurs?.(liste);
+        if (!premierErr && nouvelles.length) toast('🐞 Erreur technique : ' + String(nouvelles[0].message || '').slice(0, 80), 8000);
+        premierErr = false;
+      }, e => console.warn('Firebase erreursApp listen error:', e)));
     }
     window._fbUnsubs.push(db.collection('config').doc('infosVehicules').onSnapshot(snap => {
       if (snap.exists) {
@@ -1776,6 +1789,10 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button id="navbar-idees-admin" onclick="allerBoiteIdees()" title="Nouveaux messages dans la boîte à idées"
     style="display:none" class="navbar-alerte-btn">💡 <span class="idees-admin-txt"></span></button>
 
+  <!-- Erreurs techniques (superadmin) : visible sur tous les onglets tant qu'il reste des erreurs non traitées -->
+  <button id="navbar-erreurs" onclick="allerErreursTechniques()" title="Erreurs techniques signalées par les appareils"
+    style="display:none" class="navbar-alerte-btn">🐞 <span class="erreurs-txt"></span></button>
+
   <!-- Bouton recherche globale -->
   <button onclick="ouvrirRecherche()" title="Recherche rapide"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">🔍</button>
@@ -1793,7 +1810,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261215.1027</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261215.1039</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -8612,7 +8629,7 @@ const AIDE_CONTENU = {
       <li>« Connectés en ce moment » : qui est en ligne, en temps réel.</li>
       <li>« Historique des modifications » : journal de toutes les actions, filtrable par <b>année et mois</b> (mois en cours par défaut ; « Toutes périodes » = les 200 dernières) puis par action et par type. Il n'est <b>jamais purgé automatiquement</b> : une ligne indique la plus ancienne entrée, et au-delà de 5 ans l'app vous propose (sans rien supprimer sans votre accord, et après avoir téléchargé une sauvegarde .json) de nettoyer les plus anciennes.</li>
       <li>« Boîte à idées des chauffeurs » (tout en bas de la page) : toutes les suggestions reçues, avec possibilité de répondre. Le bouton <b>« 📦 Archiver »</b> retire un message de la liste (et du compteur) <b>sans le supprimer chez le chauffeur</b>, qui le garde dans son historique ; « 📦 Archives (N) » permet de les revoir, de les <b>désarchiver</b> ou de les « 🧹 Retirer de mes archives » (ils disparaissent de votre écran, mais le chauffeur les garde). Un message masqué par le chauffeur reste visible chez vous (« 🙈 Masqué par le chauffeur »). Les messages sont conservés <b>2 ans</b>, puis supprimés automatiquement. À chaque nouveau message, un bouton jaune clignotant <b>« 💡 N nouveau message — boîte à idées »</b> apparaît dans le <b>bandeau rouge</b> (visible sur tous les onglets : un appui y mène directement ; il reste affiché tant que des messages ne sont pas lus), un badge orange s'affiche sur l'onglet 👥 Comptes, une bannière apparaît sur l'accueil et une notification (8 secondes) s'affiche si l'app est ouverte.</li>
-      <li>« Erreurs techniques signalées » : journal automatique des erreurs JS rencontrées.</li>
+      <li>« Erreurs techniques signalées » : journal automatique des erreurs JS rencontrées sur les appareils. Dès qu'une erreur arrive, un bouton jaune clignotant <b>« 🐞 N erreurs techniques »</b> apparaît dans le bandeau rouge (visible sur tous les onglets ; un appui y mène directement) avec une pastille 🐞 sur l'onglet Comptes. Les erreurs identiques sont regroupées (« ×3 »). Le bouton <b>« 📋 Copier pour Claude »</b> copie toutes les erreurs (message, fichier, date, version, rôle, appareil) pour les coller dans la conversation ; « 🗑 Marquer comme traitée » supprime l'erreur (toutes ses occurrences).</li>
     </ul>`,
   profil: {
     chauffeur: `<ul style="margin:0;padding-left:20px">
@@ -9385,6 +9402,8 @@ function appliquerDroits() {
   // Raccourci « 💡 Une idée ou une remarque » dans le bandeau rouge (chauffeurs) ; notifications réservées aux administrateurs
   const btnIdeesAdm = document.getElementById('navbar-idees-admin');
   if (btnIdeesAdm && !isSA) btnIdeesAdm.style.display = 'none';
+  const btnErrAdm = document.getElementById('navbar-erreurs');
+  if (btnErrAdm && !isSA) btnErrAdm.style.display = 'none';
   const btnIdee = document.getElementById('navbar-idee');
   if (btnIdee) btnIdee.style.display = (!isAdm) ? '' : 'none';
   if (!isAdm) { if (!window._reponsesIdeesTimer) demarrerSurveillanceReponsesIdees(); } else arreterSurveillanceReponsesIdees();
@@ -10248,47 +10267,125 @@ function filtrerListeParTexte(containerId, requete) {
   });
 }
 
+/* Regroupe les erreurs identiques (même message + même fichier:ligne) */
+function grouperErreursApp(erreurs) {
+  const g = new Map();
+  erreurs.forEach(e => {
+    const cle = (e.message || '') + '|' + (e.source || '') + '|' + (e.ligne || '');
+    if (!g.has(cle)) g.set(cle, { cle, message: e.message || 'Erreur inconnue', source: e.source || '', ligne: e.ligne || '', ids: [], dates: [], noms: new Set(), versions: new Set(), roles: new Set(), appareil: e.appareil || '', stack: e.stack || '' });
+    const x = g.get(cle);
+    x.ids.push(e.id); if (e.date) x.dates.push(e.date);
+    if (e.nom) x.noms.add(e.nom); if (e.version) x.versions.add(e.version); if (e.role) x.roles.add(e.role);
+    if (!x.appareil && e.appareil) x.appareil = e.appareil;
+    if (!x.stack && e.stack) x.stack = e.stack;
+  });
+  return [...g.values()].map(x => ({ ...x, derniere: x.dates.sort().slice(-1)[0] || '' })).sort((a, b) => b.derniere.localeCompare(a.derniere));
+}
+function _dateErr(iso) {
+  return iso ? new Date(iso).toLocaleString('fr-BE', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }) : '—';
+}
+
+/* Bouton du bandeau rouge + pastille sur l'onglet Comptes (superadmin) */
+function majBadgeErreurs(liste) {
+  const groupes = grouperErreursApp(liste || []);
+  const nb = groupes.length;
+  window._nbErreursApp = nb;
+  const btn = document.getElementById('navbar-erreurs');
+  if (btn) {
+    btn.style.display = (nb > 0 && userIsSuperAdmin()) ? '' : 'none';
+    const tx = btn.querySelector('.erreurs-txt');
+    if (tx) tx.textContent = nb + ' erreur' + (nb > 1 ? 's' : '') + ' technique' + (nb > 1 ? 's' : '');
+  }
+  const tab = document.getElementById('tab-comptes');
+  if (tab) {
+    let b = tab.querySelector('.badge-erreurs');
+    if (nb > 0 && userIsSuperAdmin()) {
+      if (!b) { b = document.createElement('span'); b.className = 'badge-erreurs'; b.style.cssText = 'background:#c92a2a;color:#fff;border-radius:50%;font-size:10px;font-weight:700;padding:1px 5px;margin-left:4px;display:inline-block;min-width:16px;text-align:center'; b.title = 'Erreurs techniques'; tab.appendChild(b); }
+      b.textContent = '🐞' + nb;
+    } else if (b) b.remove();
+  }
+}
+function allerErreursTechniques() {
+  showPage('comptes', document.getElementById('tab-comptes'));
+  const aller = () => document.getElementById('carte-erreurs-app')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setTimeout(aller, 350); setTimeout(aller, 1500);
+}
+
 async function renderErreursApp() {
   const container = document.getElementById('erreurs-app-container');
   if (!container) return;
   container.innerHTML = '<p style="color:var(--texte-sec)">Chargement…</p>';
 
   try {
-    const snap = await db.collection('erreursApp').orderBy('date', 'desc').limit(50).get();
+    const snap = await db.collection('erreursApp').orderBy('date', 'desc').limit(200).get();
     const erreurs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    majBadgeErreurs(erreurs);
+    const groupes = grouperErreursApp(erreurs);
+    window._erreursGroupes = groupes;
 
-    if (!erreurs.length) {
+    if (!groupes.length) {
       container.innerHTML = '<p style="color:var(--vert);text-align:center;padding:16px">✅ Aucune erreur signalée récemment.</p>';
       return;
     }
 
-    container.innerHTML = erreurs.map(e => {
-      const dateStr = e.date ? new Date(e.date).toLocaleString('fr-BE',
-        { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false }) : '—';
+    container.innerHTML = groupes.map((g, i) => {
+      const meta = [g.noms.size ? '👤 ' + [...g.noms].map(echapperHtml).join(', ') : '', g.roles.size ? [...g.roles].map(echapperHtml).join('/') : '',
+        g.versions.size ? 'v' + [...g.versions].map(echapperHtml).join(', v') : ''].filter(Boolean).join(' — ');
       return `<div style="border:1px solid var(--gris-bord);border-left:3px solid var(--rouge);
         border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#fff8f8">
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:4px">
-          <span style="font-size:12px;font-weight:700;color:var(--rouge)">🐞 ${echapperHtml(e.message || 'Erreur inconnue')}</span>
-          <span style="font-size:11px;color:var(--texte-sec)">${dateStr}</span>
+          <span style="font-size:12px;font-weight:700;color:var(--rouge)">🐞 ${echapperHtml(g.message)}${g.ids.length > 1 ? ' <span style="background:var(--rouge);color:#fff;border-radius:10px;padding:0 6px;font-size:11px">×' + g.ids.length + '</span>' : ''}</span>
+          <span style="font-size:11px;color:var(--texte-sec)">${_dateErr(g.derniere)}</span>
         </div>
-        <div style="font-size:11px;color:var(--texte-sec)">
-          ${e.nom ? '👤 ' + echapperHtml(e.nom) + ' — ' : ''}${echapperHtml(e.source || '')}${e.ligne ? ':' + echapperHtml(e.ligne) : ''}
-        </div>
+        <div style="font-size:11px;color:var(--texte-sec)">${echapperHtml(g.source)}${g.ligne ? ':' + echapperHtml(g.ligne) : ''}${meta ? ' — ' + meta : ''}</div>
         <button class="btn btn-sm" style="margin-top:6px;font-size:11px;padding:3px 8px"
-          onclick="supprimerErreurApp(${jsArg(e.id)})">🗑 Marquer comme traitée</button>
+          onclick="supprimerGroupeErreursApp(${i})">🗑 Marquer comme traitée</button>
       </div>`;
     }).join('');
 
   } catch(e) {
-    container.innerHTML = `<p style="color:var(--rouge)">Erreur de chargement : ${e.message}</p>`;
+    container.innerHTML = `<p style="color:var(--rouge)">Erreur de chargement : ${echapperHtml(e.message)}</p>`;
   }
 }
 
+async function supprimerGroupeErreursApp(i) {
+  const g = (window._erreursGroupes || [])[i]; if (!g) return;
+  if (!confirm('Marquer cette erreur technique comme traitée ?\n\nElle sera supprimée de la liste' + (g.ids.length > 1 ? ' (' + g.ids.length + ' occurrences).' : '.'))) return;
+  try {
+    const batch = db.batch();
+    g.ids.forEach(id => batch.delete(db.collection('erreursApp').doc(String(id))));
+    await batch.commit();
+    renderErreursApp();
+  } catch (e) { toast('Erreur lors de la suppression'); }
+}
+/* Compatibilité : ancienne suppression d'une seule erreur */
 function supprimerErreurApp(id) {
-  if (!confirm('Marquer cette erreur technique comme traitée ?\n\nElle sera supprimée de la liste.')) return;
-  db.collection('erreursApp').doc(id).delete()
-    .then(() => renderErreursApp())
-    .catch(() => toast('Erreur lors de la suppression'));
+  db.collection('erreursApp').doc(id).delete().then(() => renderErreursApp()).catch(() => toast('Erreur lors de la suppression'));
+}
+
+/* Texte prêt à coller dans la conversation avec Claude */
+function texteErreursPourClaude() {
+  const groupes = window._erreursGroupes || [];
+  const maintenant = new Date().toLocaleString('fr-BE', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
+  if (!groupes.length) return 'Erreurs techniques MCR Flotte (' + maintenant + ') : aucune.';
+  return 'Erreurs techniques MCR Flotte — copie du ' + maintenant + ' — ' + groupes.length + ' erreur(s) distincte(s) :\n\n'
+    + groupes.map((g, i) => (i + 1) + ') ' + g.message + (g.ids.length > 1 ? '  (×' + g.ids.length + ')' : '') + '\n'
+      + '   Fichier : ' + (g.source || '?') + (g.ligne ? ':' + g.ligne : '') + '\n'
+      + '   Dernière fois : ' + _dateErr(g.derniere)
+      + (g.versions.size ? ' — Version : ' + [...g.versions].join(', ') : '')
+      + (g.roles.size ? ' — Rôle : ' + [...g.roles].join('/') : '')
+      + (g.noms.size ? ' — Utilisateur : ' + [...g.noms].join(', ') : '') + '\n'
+      + (g.appareil ? '   Appareil : ' + g.appareil + '\n' : '')
+      + (g.stack ? '   Stack : ' + String(g.stack).replace(/\s+/g, ' ').slice(0, 400) + '\n' : '')).join('\n');
+}
+async function copierErreursPourClaude() {
+  if (!window._erreursGroupes) await renderErreursApp();
+  const txt = texteErreursPourClaude();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txt);
+    else { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    toast('📋 Erreurs copiées — collez-les dans la conversation avec Claude', 5000);
+  } catch (e) { prompt('Copiez ce texte :', txt); }
 }
 
 async function updateBadgeComptes() {
@@ -19776,7 +19873,7 @@ function toast(msg, duree) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261215.1027';
+const APP_VERSION = '261215.1039';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
@@ -20252,10 +20349,13 @@ document.addEventListener('DOMContentLoaded', () => {
   </div>
 
   <!-- Erreurs techniques signalées automatiquement -->
-  <div class="form-card">
+  <div class="form-card" id="carte-erreurs-app" style="scroll-margin-top:70px">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px">
       <h3>🐞 Erreurs techniques signalées</h3>
-      <button class="btn btn-sm" onclick="renderErreursApp()">🔄</button>
+      <div style="display:flex;gap:6px">
+        <button class="btn btn-sm" onclick="copierErreursPourClaude()" title="Copie les erreurs pour me les coller dans la conversation">📋 Copier pour Claude</button>
+        <button class="btn btn-sm" onclick="renderErreursApp()">🔄</button>
+      </div>
     </div>
     <p style="font-size:12px;color:var(--texte-sec);margin-bottom:10px">
       Erreurs JavaScript détectées automatiquement sur les appareils des utilisateurs.
