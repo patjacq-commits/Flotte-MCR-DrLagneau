@@ -1810,7 +1810,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
   <button onclick="ouvrirModeEmploiComplet()" title="Mode d'emploi complet"
     style="background:rgba(255,255,255,0.15);border:none;color:#fff;font-size:18px;cursor:pointer;padding:4px 8px;border-radius:8px;flex-shrink:0">📖</button>
 
-  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261215.1057</div>
+  <div id="version-badge" title="Appuyez pour rechercher une mise à jour" onclick="verifierMaj(true, true)" style="cursor:pointer;font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.8);padding:2px 7px;border-radius:10px;white-space:nowrap;flex-shrink:0">v261215.1117</div>
 
   <!-- Rappel export Excel — masqué par défaut, affiché uniquement si des
        changements restent non exportés depuis 7 jours (voir
@@ -2170,6 +2170,7 @@ body.mode-gros-carac .veh-marque { font-size: 16px; }
           <option value="actifs">En cours</option>
           <option value="traites">✅ Traités</option>
           <option value="masques">🙈 Masqués</option>
+          <option value="archives" id="chauf-opt-archives">📦 Archives</option>
           <option value="tous">Tous</option>
         </select>
         <select id="chauf-filter" onchange="renderMessagesChauf()"
@@ -6794,8 +6795,12 @@ function renderMessagesChauf() {
   if (!list) return;
 
   let msgs = [...messagesChauf];
+  const optArch = document.getElementById('chauf-opt-archives');
+  if (optArch) { optArch.hidden = !userIsAdmin(); optArch.disabled = !userIsAdmin(); }
 
   if (userIsAdmin()) {
+    // Archivés / retirés par les administrateurs : seuls visibles dans « 📦 Archives » (les retirés jamais)
+    msgs = msgs.filter(m => !m.retireAdmin && (filterStatut === 'archives' ? m.archiveAdmin : !m.archiveAdmin));
     if (filterStatut === 'actifs') {
       msgs = msgs.filter(m => m.statut === 'nonlu' || m.statut === 'vu' || !m.statut);
     } else if (filterStatut === 'traites') {
@@ -6812,6 +6817,7 @@ function renderMessagesChauf() {
       (monUid && m.uid === monUid) || (!m.uid && m.auteur === monNom)
     );
     // Les signalements masqués par le chauffeur n'apparaissent que dans « 🙈 Masqués »
+    msgs = msgs.filter(m => !m.retireChauf);
     msgs = filterStatut === 'masques' ? msgs.filter(m => m.masqueChauf) : msgs.filter(m => !m.masqueChauf);
     if (filterStatut === 'actifs') {
       msgs = msgs.filter(m => {
@@ -6931,8 +6937,15 @@ function renderMessagesChauf() {
       const btnTraite = `<button class="btn btn-sm" style="color:var(--vert);border-color:var(--vert)"
                onclick="markChaufLu(${idSur(m.id)})">✅ Traité</button>`;
 
-      const btnDel = `<button class="btn btn-sm" style="color:var(--rouge);border-color:var(--rouge-clair)"
-               onclick="deleteChauf(${idSur(m.id)})">🗑</button>`;
+      // Plus de suppression pour tout le monde : on archive (récupérable) puis on retire de SES archives.
+      // Le chauffeur garde son exemplaire tant qu'il ne l'a pas retiré lui-même.
+      const btnDel = !isTraite ? ''
+        : m.archiveAdmin
+          ? `<button class="btn btn-sm" onclick="desarchiverSignalement(${idSur(m.id)})">↩ Désarchiver</button>
+             <button class="btn btn-sm" style="color:var(--rouge);border-color:var(--rouge-clair)" onclick="retirerArchiveSignalement(${idSur(m.id)})"
+               title="Disparaît de vos archives ; le chauffeur le garde tant qu'il ne l'a pas retiré">🧹 Retirer de mes archives</button>`
+          : `<button class="btn btn-sm" onclick="archiverSignalement(${idSur(m.id)})"
+               title="Retire le signalement de la liste ; le chauffeur le garde">📦 Archiver</button>`;
 
       const jExist = (window._journalVeh || []).some(j => String(j.msgId) === String(m.id));
       const btnJournal = jExist
@@ -6964,12 +6977,14 @@ function renderMessagesChauf() {
     // Bouton supprimer chauffeur — uniquement sur les messages traités
     const chaufDeleteBtn = !userIsAdmin() && isTraite
       ? (m.masqueChauf
-          ? `<button class="btn btn-sm" onclick="reafficherSignalementChauf(${idSur(m.id)})">↩ Réafficher</button>`
+          ? `<button class="btn btn-sm" onclick="reafficherSignalementChauf(${idSur(m.id)})">↩ Réafficher</button>
+             <button class="btn btn-sm" style="color:var(--rouge);border-color:var(--rouge-clair)" onclick="retirerSignalementChauf(${idSur(m.id)})"
+               title="Disparaît définitivement de votre historique">🧹 Retirer définitivement</button>`
           : `<button class="btn btn-sm" style="color:var(--rouge);border-color:var(--rouge-clair)"
                onclick="masquerSignalementChauf(${idSur(m.id)})" title="Le signalement disparaît de votre liste ; le responsable en garde une copie">🙈 Masquer</button>`)
       : '';
-    const masquePar = userIsAdmin() && m.masqueChauf
-      ? `<div style="font-size:11px;color:var(--texte-sec);margin-top:6px">🙈 Masqué par le chauffeur (il ne le voit plus, vous le gardez)</div>` : '';
+    const masquePar = userIsAdmin() && (m.masqueChauf || m.retireChauf)
+      ? `<div style="font-size:11px;color:var(--texte-sec);margin-top:6px">${m.retireChauf ? '🧹 Retiré par le chauffeur (il ne le voit plus, vous le gardez)' : '🙈 Masqué par le chauffeur (il ne le voit plus, vous le gardez)'}</div>` : '';
 
     const photosLS  = JSON.parse(localStorage.getItem('mcr_photos_msg') || '{}');
     // Priorité : photosData dans le message (anciens) > localStorage > Firestore async
@@ -7135,30 +7150,59 @@ function reafficherSignalementChauf(id) {
   return _majMasqueSignalement(id, { masqueChauf: false, masqueChaufLe: new Date().toISOString() }, '↩ Signalement réaffiché');
 }
 
-async function deleteChauf(id) {
-  if (!userIsAdmin()) return;   // un chauffeur masque (🙈), il ne supprime pas
-  const m = messagesChauf.find(x => x.id === id);
+function retirerSignalementChauf(id) {
+  const m = messagesChauf.find(x => String(x.id) === String(id));
+  if (!m || !confirm('Retirer DÉFINITIVEMENT ce signalement de votre historique ?\nVous ne pourrez plus le retrouver.\n\n« ' + String(m.msg || '').slice(0, 100) + ' »')) return;
+  return _majMasqueSignalement(id, { retireChauf: true, retireChaufLe: new Date().toISOString() }, '🧹 Signalement retiré');
+}
+
+/* ── Administrateurs : archiver (récupérable) / retirer de MES archives ──
+   Chaque côté décide pour lui : le signalement n'est effacé de la base que quand l'administrateur
+   ET le chauffeur l'ont retiré (ou après 2 ans). */
+async function _majArchiveSignalement(id, champs, toastOk) {
+  if (!userIsAdmin() || !window.db) return;
+  const m = messagesChauf.find(x => String(x.id) === String(id));
+  if (!m) return;
+  try {
+    await window.db.collection('messagesChauf').doc(String(id)).update(champs);
+    Object.assign(m, champs);   // affichage immédiat ; le temps réel confirme
+    toast(toastOk);
+    renderMessagesChauf(); updateTabChauf();
+  } catch (e) { toast('❌ Action refusée : ' + (e.message || e)); }
+}
+function archiverSignalement(id) { return _majArchiveSignalement(id, { archiveAdmin: true, archiveAdminLe: new Date().toISOString() }, '📦 Signalement archivé'); }
+function desarchiverSignalement(id) { return _majArchiveSignalement(id, { archiveAdmin: false }, '↩ Signalement remis dans la liste'); }
+/* Effacement réel d'un signalement + ses photos (Firestore) */
+async function _effacerSignalementDefinitivement(m) {
+  await window.db.collection('messagesChauf').doc(String(m.id)).delete();
+  try { await window.db.collection('photos_msg').doc(String(m.id)).delete(); } catch (e) {}
+  messagesChauf = messagesChauf.filter(x => String(x.id) !== String(m.id));
+}
+async function retirerArchiveSignalement(id) {
+  if (!userIsAdmin() || !window.db) return;
+  const m = messagesChauf.find(x => String(x.id) === String(id));
   if (!m) return;
   const v = vehicules.find(x => x.id === m.vehId);
-  const vNom = v ? v.marque + ' ' + m.vehId : m.vehId;
-  if (!confirm('⚠️ Supprimer définitivement ce signalement ?\n\n'
-    + 'Véhicule : ' + vNom + '\n'
-    + 'Message : ' + (m.msg || '').slice(0, 80) + '\n\n'
-    + 'Cette action est irréversible.')) return;
-
-  logAction('suppression', 'messagesChauf',
-    'Suppression signalement — ' + vNom + ' — ' + (m.msg||'').slice(0,60), m, null);
-
-  // Supprimer d'abord dans Firestore : si c'est refusé, on le dit et on ne retire rien de l'écran
-  if (window.db) {
-    try { await window.db.collection('messagesChauf').doc(String(id)).delete(); }
-    catch (e) { toast('❌ Suppression refusée : ' + (e.message || e)); return; }
-  }
-  messagesChauf = messagesChauf.filter(x => x.id !== id);
-  saveAll();
-  renderMessagesChauf();
-  updateTabChauf();
-  toast('Signalement supprimé');
+  if (!confirm('Retirer ce signalement de vos archives ?\nVous ne pourrez plus le revoir. Le chauffeur le garde tant qu\'il ne l\'a pas retiré lui-même.\n\n'
+    + (v ? v.immat : m.vehId) + ' — « ' + String(m.msg || '').slice(0, 100) + ' »')) return;
+  try {
+    logAction('suppression', 'messagesChauf', 'Signalement retiré des archives — ' + (v ? v.immat : m.vehId) + ' — ' + (m.msg || '').slice(0, 60), m, null);
+    if (m.retireChauf) await _effacerSignalementDefinitivement(m);   // le chauffeur l'avait déjà retiré : plus personne n'en a besoin
+    else { await window.db.collection('messagesChauf').doc(String(id)).update({ retireAdmin: true, retireAdminLe: new Date().toISOString() }); m.retireAdmin = true; }
+    toast('🧹 Retiré de vos archives');
+    renderMessagesChauf(); updateTabChauf();
+  } catch (e) { toast('❌ Action refusée : ' + (e.message || e)); }
+}
+/* Nettoyage : signalements retirés des DEUX côtés, et traités depuis plus de 2 ans */
+async function nettoyerSignalementsRetires() {
+  if (!userIsAdmin() || !window.db) return;
+  try {
+    const limite = new Date(); limite.setDate(limite.getDate() - 730);
+    const aEffacer = (messagesChauf || []).filter(m =>
+      (m.retireAdmin && m.retireChauf) ||
+      ((m.statut === 'traite' || m.statut === 'lu') && m.date && new Date(m.date) < limite));
+    for (const m of aEffacer.slice(0, 50)) { try { await _effacerSignalementDefinitivement(m); } catch (e) {} }
+  } catch (e) { console.warn('nettoyerSignalementsRetires:', e); }
 }
 
 /* Active/désactive le mode gros caractères et mémorise le choix */
@@ -8519,8 +8563,8 @@ const AIDE_CONTENU = {
         <li>Cocher une ou plusieurs catégories (panne, bruit, voyant = urgent ; carrosserie, serrure, équipement, autre = information) et préciser un commentaire par anomalie cochée.</li>
         <li>Ajouter une note générale et, si utile, une ou plusieurs photos, puis envoyer après relecture du récapitulatif.</li>
       </ol>
-      <p>Le fil de vos propres signalements est visible (filtrable par statut/véhicule). Dès que Patrick ou Angélique répond, une notification (💬 + onglet qui clignote) apparaît si l'app est ouverte, et la réponse reste visible dans « En cours » tant que vous ne l'avez pas consultée — elle bascule ensuite dans « ✅ Traités ». Sur un signalement traité, le bouton <b>« 🙈 Masquer »</b> le retire de votre liste (le responsable en garde une copie) : il est alors dans le filtre « 🙈 Masqués », d'où vous pouvez le <b>↩ Réafficher</b>.</p>`,
-    admin: `<p>Cet onglet s'appelle « Signalements chauffeurs » pour vous (les chauffeurs, eux, y voient « Signaler un problème »). Le badge rouge indique le nombre de signalements non traités. Vous pouvez créer un signalement comme un chauffeur, et vous répondez aux signalements reçus — la réponse passe le statut à « lu » et apparaît dans l'historique du chauffeur concerné, qui est notifié (si l'app est ouverte) et voit la réponse rester dans son fil « En cours » jusqu'à ce qu'il l'ait consultée.</p><p>Un chauffeur peut <b>masquer</b> ses signalements traités : ils disparaissent de sa liste mais <b>vous les gardez toujours</b> (filtre « 🙈 Masqués » pour les retrouver, mention « 🙈 Masqué par le chauffeur » sur la carte). Un chauffeur ne peut pas supprimer ; la suppression « 🗑 » reste réservée aux administrateurs et affiche un message d'erreur si elle est refusée.</p><p>Le bouton « 📓 Ajouter au journal » de chaque signalement ouvre le journal du véhicule avec le texte et la date déjà remplis : la note reste alors dans l'historique du véhicule et dans les alertes tant qu'elle est « À suivre », même une fois le signalement traité.</p>`,
+      <p>Le fil de vos propres signalements est visible (filtrable par statut/véhicule). Dès que Patrick ou Angélique répond, une notification (💬 + onglet qui clignote) apparaît si l'app est ouverte, et la réponse reste visible dans « En cours » tant que vous ne l'avez pas consultée — elle bascule ensuite dans « ✅ Traités ». Sur un signalement traité, le bouton <b>« 🙈 Masquer »</b> le retire de votre liste (le responsable en garde une copie) : il est alors dans le filtre « 🙈 Masqués », d'où vous pouvez le <b>↩ Réafficher</b> ou le « 🧹 Retirer définitivement » de votre historique (il n'est alors effacé de la base que si le responsable l'a aussi retiré, ou après 2 ans). Le fait que le responsable archive ou retire un signalement ne le supprime jamais chez vous.</p>`,
+    admin: `<p>Cet onglet s'appelle « Signalements chauffeurs » pour vous (les chauffeurs, eux, y voient « Signaler un problème »). Le badge rouge indique le nombre de signalements non traités. Vous pouvez créer un signalement comme un chauffeur, et vous répondez aux signalements reçus — la réponse passe le statut à « lu » et apparaît dans l'historique du chauffeur concerné, qui est notifié (si l'app est ouverte) et voit la réponse rester dans son fil « En cours » jusqu'à ce qu'il l'ait consultée.</p><p>Un chauffeur peut <b>masquer</b> ses signalements traités : ils disparaissent de sa liste mais <b>vous les gardez toujours</b> (filtre « 🙈 Masqués » pour les retrouver, mention « 🙈 Masqué par le chauffeur » sur la carte). Chacun décide pour lui seul : sur un signalement traité, vous avez « 📦 Archiver » (il quitte la liste, le chauffeur le garde ; retrouvable dans le filtre « 📦 Archives », avec « ↩ Désarchiver ») puis « 🧹 Retirer de mes archives » (il disparaît de votre écran pour de bon). Le signalement n'est effacé de la base (photos comprises) que lorsque <b>vous et le chauffeur</b> l'avez retiré, ou après 2 ans. L'archivage est partagé entre administrateurs.</p><p>Le bouton « 📓 Ajouter au journal » de chaque signalement ouvre le journal du véhicule avec le texte et la date déjà remplis : la note reste alors dans l'historique du véhicule et dans les alertes tant qu'elle est « À suivre », même une fois le signalement traité.</p>`,
     superadmin: `<p>L'onglet s'appelle « Signalements chauffeurs ». Le formulaire de création de signalement est masqué pour vous : vous consultez le fil des signalements et pouvez y répondre. Le bouton « 📓 Ajouter au journal » conserve un signalement dans le journal du véhicule (historique et alertes « À suivre »).</p>`,
   },
   accident: `<p>Que faire en cas d'accident, déclaration de sinistre auto, PV/amende de stationnement, codes des cartes carburant par véhicule, numéros d'urgence belges (112, Ethias Assistance…).</p>
@@ -19909,7 +19953,7 @@ function toast(msg, duree) {
 // CONTEXTUELLE") AVANT de bumper APP_VERSION, pour que l'aide (❓) ne
 // soit jamais en retard sur une seule version livrée.
 // ============================================================
-const APP_VERSION = '261215.1057';
+const APP_VERSION = '261215.1117';
 (function () { const b = document.getElementById('version-badge'); if (b) b.textContent = 'v' + APP_VERSION; })(); // le badge suit toujours APP_VERSION
 
 let _swRegistration = null;
@@ -20278,6 +20322,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => nettoyerCollectionAncienne('erreursApp', 90, 'Erreurs techniques'), 14000);
     setTimeout(() => nettoyerCollectionAncienne('suggestionsChauf', 730, 'Boîte à idées'), 16000);
     setTimeout(() => nettoyerIdeesRetirees(), 18000);
+    setTimeout(() => nettoyerSignalementsRetires(), 20000);
   }
 
   // Attendre Firebase (max 4 secondes, sinon démarrer avec localStorage)
